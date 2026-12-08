@@ -64,11 +64,12 @@
     }).join(" ") + " Z";
   }
 
-  function arcPath(x1, y1, x2, y2, H) {
+  function arcPath(x1, y1, x2, y2, lat, H) {
     const mx = (x1 + x2) / 2;
     const dist = Math.hypot(x2 - x1, y2 - y1);
-    const lift = Math.min(H * 0.16, Math.max(16, dist * 0.10));
-    const my = (y1 + y2) / 2 - lift;
+    const baseLift = Math.min(H * 0.16, Math.max(14, dist * 0.095));
+    const factor = lat < 15 ? 0.65 : (lat < 26 ? 0.3 : (lat < 34 ? -0.35 : -1.0));
+    const my = Math.max(44, Math.min(H - 22, (y1 + y2) / 2 + baseLift * factor));
     return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
   }
 
@@ -118,23 +119,23 @@
     return view;
   }
 
-  /* Spread nearby nodes on a clean ring and place tags radially outward with zero overlap */
+  /* Spread nearby nodes on an airy ellipse and place lightweight labels with zero overlap */
   function layoutNodes(nodes, region, W, H, view) {
     const proj = makeProjector(view, W, H);
     const zoomed = region !== "all" && Boolean(VIEW_BOUNDS[region]);
-    const tagW = 84;
-    const tagH = 22;
-    const minY = 48;
+    const lblW = 36;
+    const lblH = 14;
+    const minY = 46;
     const maxY = H - 24;
-    const minX = tagW / 2 + 6;
-    const maxX = W - tagW / 2 - 6;
+    const minX = lblW / 2 + 8;
+    const maxX = W - lblW / 2 - 8;
 
     const raw = nodes.map((n) => {
       const [bx, by] = proj(n.lon, n.lat);
       return { n, bx, by, nx: bx, ny: by, lx: bx, ly: by, radial: null };
     });
 
-    // Cluster nearby dots (< 22px) and spread them evenly on a ring
+    // Cluster nearby dots (< 26px) and separate them on a spacious ellipse
     const visited = new Set();
     for (let i = 0; i < raw.length; i++) {
       if (visited.has(i)) continue;
@@ -142,52 +143,45 @@
       visited.add(i);
       for (let j = i + 1; j < raw.length; j++) {
         if (visited.has(j)) continue;
-        if (Math.hypot(raw[j].bx - raw[i].bx, raw[j].by - raw[i].by) < 22) {
+        if (Math.hypot(raw[j].bx - raw[i].bx, raw[j].by - raw[i].by) < 26) {
           cluster.push(raw[j]);
           visited.add(j);
         }
       }
       if (cluster.length > 1) {
         cluster.sort((a, b) => (a.n.hub ? -1 : b.n.hub ? 1 : a.n.name.localeCompare(b.n.name)));
-        const r = Math.min(30, 14 + cluster.length * 3.2);
+        const rx = Math.min(34, 18 + cluster.length * 4);
+        const ry = Math.min(42, 22 + cluster.length * 5);
         cluster.forEach((item, idx) => {
           const ang = -Math.PI / 2 + (idx / cluster.length) * Math.PI * 2;
-          item.nx = Math.max(16, Math.min(W - 16, Math.round((item.bx + Math.cos(ang) * r) * 10) / 10));
-          item.ny = Math.max(40, Math.min(H - 24, Math.round((item.by + Math.sin(ang) * r) * 10) / 10));
+          item.nx = Math.max(20, Math.min(W - 20, Math.round((item.bx + Math.cos(ang) * rx) * 10) / 10));
+          item.ny = Math.max(46, Math.min(H - 26, Math.round((item.by + Math.sin(ang) * ry) * 10) / 10));
           item.radial = ang;
         });
       }
     }
 
-    // Place each tag closely outward from its dot (short clean leaders)
+    // Place compact frameless label closely outside each dot
     for (const item of raw) {
-      const { n, nx, ny, radial } = item;
-      let dx = 0;
-      let dy = -19;
-      if (radial !== null) {
-        dx = Math.cos(radial) * 46;
-        dy = Math.sin(radial) * 24;
-      } else if (!zoomed) {
-        if (n.group === "US") { dx = n.lon < -105 ? -44 : 44; dy = -12; }
-        else if (n.group === "CN" || n.group === "SG") { dx = -46; dy = 0; }
-        else if (n.group === "JP") { dx = nx < W - 85 ? 46 : -46; dy = 0; }
-      }
+      const { nx, ny, radial } = item;
+      const dx = radial !== null ? Math.cos(radial) * 18 : 0;
+      const dy = radial !== null ? Math.sin(radial) * 15 : -13;
       item.lx = Math.max(minX, Math.min(maxX, nx + dx));
       item.ly = Math.max(minY, Math.min(maxY, ny + dy));
     }
 
-    // Resolve tag-tag collisions cleanly in 2D
+    // Resolve label-label overlaps in 2D
     const active = raw.filter((item) => !zoomed || item.n.group === region);
-    for (let pass = 0; pass < 24; pass++) {
+    for (let pass = 0; pass < 20; pass++) {
       let moved = false;
       for (let i = 0; i < active.length; i++) {
         for (let j = i + 1; j < active.length; j++) {
           const a = active[i];
           const b = active[j];
-          const ox = (tagW + 6) - Math.abs(a.lx - b.lx);
-          const oy = (tagH + 5) - Math.abs(a.ly - b.ly);
+          const ox = (lblW + 4) - Math.abs(a.lx - b.lx);
+          const oy = (lblH + 3) - Math.abs(a.ly - b.ly);
           if (ox > 0 && oy > 0) {
-            const push = oy / 2 + 0.6;
+            const push = oy / 2 + 0.5;
             if (a.ly <= b.ly) {
               a.ly = Math.max(minY, a.ly - push);
               b.ly = Math.min(maxY, b.ly + push);
@@ -277,7 +271,7 @@
       if (zoomed && n.group !== region) continue;
       const p = layout.get(n.name);
       if (!p) continue;
-      const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, H);
+      const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, n.lat, H);
       const isOff = n.status !== "online";
       const isAnom = Boolean(n.forecast && n.forecast.anomaly);
       const isAct = focus === n.name;
@@ -301,11 +295,13 @@
       }
     }
 
-    const tagW = 84;
-    const tagH = 22;
+    const cardW = 90;
+    const cardH = 22;
+    const ordered = nodes
+      .filter((n) => !zoomed || n.group === region)
+      .sort((a, b) => (a.name === focus ? 1 : b.name === focus ? -1 : 0));
 
-    for (const n of nodes) {
-      if (zoomed && n.group !== region) continue;
+    for (const n of ordered) {
       const p = layout.get(n.name);
       if (!p) continue;
       const isOff = n.status !== "online";
@@ -318,9 +314,8 @@
       const grp = svgEl("g", { class: gCls });
       grp.dataset.node = n.name;
 
-      const anchorX = p.lx < p.nx - 16 ? p.lx + tagW / 2 : (p.lx > p.nx + 16 ? p.lx - tagW / 2 : p.lx);
-      const anchorY = Math.abs(p.lx - p.nx) <= 16 ? (p.ly < p.ny ? p.ly + tagH / 2 : p.ly - tagH / 2) : p.ly;
-      grp.appendChild(svgEl("line", { x1: p.nx, y1: p.ny, x2: anchorX, y2: anchorY, class: "leader" }));
+      // Invisible hit target for effortless hovering and clicking
+      grp.appendChild(svgEl("circle", { cx: p.nx, cy: p.ny, r: 13, fill: "transparent" }));
 
       const fillCol = isOff || isAnom ? "#df6547" : n.color;
       if (n.hub) {
@@ -331,26 +326,32 @@
         }));
       } else {
         grp.appendChild(svgEl("circle", {
-          cx: p.nx, cy: p.ny, r: isAct ? 5.8 : (zoomed ? 5.0 : 4.3),
+          cx: p.nx, cy: p.ny, r: isAct ? 6.0 : (zoomed ? 5.2 : 4.5),
           fill: fillCol, stroke: "#091012", "stroke-width": 1.2
         }));
       }
 
-      grp.appendChild(svgEl("rect", {
-        x: p.lx - tagW / 2, y: p.ly - tagH / 2, width: tagW, height: tagH, rx: 2, class: "n-tag-bg"
-      }));
-      grp.appendChild(svgEl("circle", { cx: p.lx - tagW / 2 + 7.5, cy: p.ly, r: 2.8, fill: fillCol }));
-
-      const tName = svgEl("text", { x: p.lx - tagW / 2 + 14, y: p.ly + 4, class: "n-tag-txt" });
-      tName.textContent = n.name;
-      grp.appendChild(tName);
-
-      const tSub = svgEl("text", { x: p.lx + tagW / 2 - 5, y: p.ly + 3.8, "text-anchor": "end", class: "n-tag-sub" });
-      if (isOff) tSub.textContent = "OFF";
-      else if (n.hub) tSub.textContent = "HUB";
-      else if (n.rtt_ms !== null) tSub.textContent = Math.round(n.rtt_ms) + "ms";
-      else tSub.textContent = n.cpu_num !== null ? Math.round(n.cpu_num) + "%" : "--";
-      grp.appendChild(tSub);
+      if (isAct) {
+        const cx = Math.max(cardW / 2 + 8, Math.min(W - cardW / 2 - 8, p.nx));
+        const cy = p.ny > 74 ? p.ny - 22 : p.ny + 24;
+        grp.appendChild(svgEl("rect", {
+          x: cx - cardW / 2, y: cy - cardH / 2, width: cardW, height: cardH, rx: 2, class: "n-tag-bg"
+        }));
+        grp.appendChild(svgEl("circle", { cx: cx - cardW / 2 + 8, cy, r: 3, fill: fillCol }));
+        const tName = svgEl("text", { x: cx - cardW / 2 + 15, y: cy + 4, class: "n-tag-txt" });
+        tName.textContent = n.name;
+        grp.appendChild(tName);
+        const tSub = svgEl("text", { x: cx + cardW / 2 - 6, y: cy + 3.8, "text-anchor": "end", class: "n-tag-sub" });
+        if (isOff) tSub.textContent = "OFF";
+        else if (n.hub) tSub.textContent = "HUB";
+        else if (n.rtt_ms !== null) tSub.textContent = Math.round(n.rtt_ms) + "ms";
+        else tSub.textContent = n.cpu_num !== null ? Math.round(n.cpu_num) + "%" : "--";
+        grp.appendChild(tSub);
+      } else {
+        const lbl = svgEl("text", { x: p.lx, y: p.ly + 4, "text-anchor": "middle", class: "n-lbl" });
+        lbl.textContent = n.name;
+        grp.appendChild(lbl);
+      }
 
       grp.addEventListener("mouseenter", () => callbacks.onHover(n.name));
       grp.addEventListener("mouseleave", () => callbacks.onHover(null));
