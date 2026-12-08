@@ -1,8 +1,11 @@
 import { fetchHistory, fetchLatestNodes, openDb } from "./db.ts";
 import { fetchLatencyForecast } from "./forecast.ts";
 import {
+  NO_STORE_CACHE_CONTROL,
+  canonicalCacheUrl,
   generateCspNonce,
   isBotOrProbe,
+  normalizeHistoryRange,
   plainError,
   robotsResponse,
   securityHeaders,
@@ -15,19 +18,21 @@ export interface Env {
 }
 
 const STATUS_CACHE_TTL_S = 15;
-const HISTORY_CACHE_TTL_S = 30;
+const HISTORY_24H_CACHE_TTL_S = 60;
+const HISTORY_7D_CACHE_TTL_S = 300;
 
 async function cachedJson(
-  request: Request,
+  cacheUrl: string,
   ctx: ExecutionContext,
   ttlSeconds: number,
   producer: () => Promise<unknown>,
 ): Promise<Response> {
   const cache = caches.default;
-  const cacheKey = new Request(request.url, { method: "GET" });
+  const cacheKey = new Request(cacheUrl, { method: "GET" });
   const hit = await cache.match(cacheKey);
   if (hit) {
     const resp = new Response(hit.body, hit);
+    resp.headers.set("Cache-Control", NO_STORE_CACHE_CONTROL);
     resp.headers.set("X-Edge-Cache", "HIT");
     return resp;
   }
@@ -74,14 +79,7 @@ async function handleStatus(env: Env): Promise<unknown> {
 async function handleHistory(env: Env, range: "24h" | "7d"): Promise<unknown> {
   const conn = await openDb(env.MODO_DB);
   try {
-    const history = await fetchHistory(conn, range);
-    const latest = await fetchLatestNodes(conn, env.TOPOLOGY_HUB_NODE);
-    const forecast = await fetchLatencyForecast(conn, latest.nodes);
-    return {
-      ...history,
-      forecast_engine: forecast.engine,
-      forecast: forecast.nodes,
-    };
+    return await fetchHistory(conn, range);
   } finally {
     await conn.end().catch(() => {});
   }
@@ -115,13 +113,13 @@ export default {
       }
 
       if (path === "/api/status.json") {
-        return await cachedJson(request, ctx, STATUS_CACHE_TTL_S, () => handleStatus(env));
+        return await cachedJson(canonicalCacheUrl(request.url), ctx, STATUS_CACHE_TTL_S, () => handleStatus(env));
       }
 
       if (path === "/api/history.json") {
-        const raw = (url.searchParams.get("range") || "24h").toLowerCase();
-        const range = raw === "7d" ? "7d" : "24h";
-        return await cachedJson(request, ctx, HISTORY_CACHE_TTL_S, () => handleHistory(env, range));
+        const range = normalizeHistoryRange(url.searchParams.get("range"));
+        const ttl = range === "7d" ? HISTORY_7D_CACHE_TTL_S : HISTORY_24H_CACHE_TTL_S;
+        return await cachedJson(canonicalCacheUrl(request.url), ctx, ttl, () => handleHistory(env, range));
       }
 
       return plainError(404, "Not Found\n");

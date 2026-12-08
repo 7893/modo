@@ -6,8 +6,8 @@ telemetry APIs directly from Oracle MySQL HeatWave via Cloudflare Hyperdrive.
 ## Endpoints
 
 - `GET /` — Viewport-locked radar dashboard with per-request CSP nonce.
-- `GET /api/status.json` — 15s edge-cached latest fleet telemetry and current latency forecast.
-- `GET /api/history.json?range=24h|7d` — 30s edge-cached time-bucketed history plus `+1h..+6h` forecast curves.
+- `GET /api/status.json` — 15s edge-cached latest fleet telemetry and current +6h latency forecast.
+- `GET /api/history.json?range=24h|7d` — 60s (`24h`) / 300s (`7d`) edge-cached time-bucketed history.
 - `GET /robots.txt` — Explicit `Disallow: /`.
 
 ## Local Checks

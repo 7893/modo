@@ -1,6 +1,7 @@
 /* MODO Dashboard State Controller, Sidebar Renderer & 15s Live Polling */
 (function () {
   const POLL_SEC = 15;
+  const HISTORY_EVERY_TICKS = 4;
   const GROUPS = [
     { key: "CN", label: "CHINA" },
     { key: "SG", label: "SINGAPORE" },
@@ -21,6 +22,9 @@
   };
 
   let pollCounter = POLL_SEC;
+  let lastFetchAt = 0;
+  let lastHistoryFetchAt = 0;
+  let fetchSeq = 0;
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({
@@ -211,21 +215,31 @@
   }
 
   async function fetchAll(includeHistory) {
+    const seq = ++fetchSeq;
+    const reqRange = state.activeRange;
     try {
       const reqs = [fetch("/api/status.json", { cache: "no-cache" })];
-      if (includeHistory) reqs.push(fetch("/api/history.json?range=" + state.activeRange, { cache: "no-cache" }));
+      if (includeHistory) reqs.push(fetch("/api/history.json?range=" + reqRange, { cache: "no-cache" }));
       const res = await Promise.all(reqs);
       if (!res[0].ok) throw new Error("status HTTP " + res[0].status);
-      state.latestStatus = await res[0].json();
-      if (state.latestStatus && Array.isArray(state.latestStatus.nodes)) {
-        for (const n of state.latestStatus.nodes) {
-          if (n.forecast) state.forecastMap[n.name] = n.forecast;
+      const statusData = await res[0].json();
+      const histData = includeHistory && res[1] && res[1].ok ? await res[1].json() : null;
+      if (seq !== fetchSeq) return;
+
+      state.latestStatus = statusData;
+      const nextForecast = {};
+      if (statusData && Array.isArray(statusData.nodes)) {
+        for (const n of statusData.nodes) {
+          if (n.forecast) nextForecast[n.name] = n.forecast;
         }
       }
-      if (includeHistory && res[1] && res[1].ok) {
-        const hist = await res[1].json();
-        state.historySamples = Array.isArray(hist.samples) ? hist.samples : [];
-        if (hist.forecast) state.forecastMap = hist.forecast;
+      state.forecastMap = nextForecast;
+
+      const now = Date.now();
+      lastFetchAt = now;
+      if (histData) {
+        state.historySamples = Array.isArray(histData.samples) ? histData.samples : [];
+        lastHistoryFetchAt = now;
       }
 
       updateFilterButtons();
@@ -233,11 +247,12 @@
       renderSidebar();
       syncInteraction();
     } catch (err) {
+      if (seq !== fetchSeq) return;
       console.error(err);
       document.getElementById("head-pip").className = "pip err";
       document.getElementById("head-sync").textContent = "ERR";
     } finally {
-      pollCounter = POLL_SEC;
+      if (seq === fetchSeq) pollCounter = POLL_SEC;
     }
   }
 
@@ -284,11 +299,20 @@
 
   let tick = 0;
   setInterval(() => {
+    if (document.hidden) return;
     pollCounter--;
     document.getElementById("sync-bar").style.transform = "scaleX(" + Math.max(0, pollCounter / POLL_SEC).toFixed(3) + ")";
     if (pollCounter <= 0) {
       tick++;
-      fetchAll(tick % 2 === 0);
+      fetchAll(tick % HISTORY_EVERY_TICKS === 0);
     }
   }, 1000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now - lastFetchAt >= POLL_SEC * 1000) {
+      fetchAll(now - lastHistoryFetchAt >= POLL_SEC * HISTORY_EVERY_TICKS * 1000);
+    }
+  });
 })();

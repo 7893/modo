@@ -5,9 +5,12 @@ import test from "node:test";
 import vm from "node:vm";
 
 import {
+  NO_STORE_CACHE_CONTROL,
   buildDocumentCsp,
+  canonicalCacheUrl,
   generateCspNonce,
   isBotOrProbe,
+  normalizeHistoryRange,
   robotsResponse,
   securityHeaders,
 } from "../src/security.ts";
@@ -46,6 +49,7 @@ test("security headers and /robots.txt enforce strict isolation", async () => {
   const nonce = generateCspNonce();
   assert.ok(nonce.length >= 20);
   const headers = securityHeaders("text/html; charset=utf-8", nonce);
+  assert.equal(headers.get("Cache-Control"), NO_STORE_CACHE_CONTROL);
   assert.equal(headers.get("X-Frame-Options"), "DENY");
   assert.equal(headers.get("TDM-Reservation"), "1");
   assert.match(headers.get("X-Robots-Tag") || "", /noai/);
@@ -54,6 +58,25 @@ test("security headers and /robots.txt enforce strict isolation", async () => {
   const robots = robotsResponse();
   assert.equal(robots.status, 200);
   assert.equal(await robots.text(), "User-agent: *\nDisallow: /\n");
+});
+
+test("canonical cache URLs strip busting query parameters", () => {
+  assert.equal(normalizeHistoryRange("7D"), "7d");
+  assert.equal(normalizeHistoryRange("invalid"), "24h");
+  assert.equal(normalizeHistoryRange(null), "24h");
+
+  assert.equal(
+    canonicalCacheUrl("https://modo.example/api/status.json?t=12345&foo=bar"),
+    "https://modo.example/api/status.json",
+  );
+  assert.equal(
+    canonicalCacheUrl("https://modo.example/api/history.json?range=7D&bust=999"),
+    "https://modo.example/api/history.json?range=7d",
+  );
+  assert.equal(
+    canonicalCacheUrl("https://modo.example/api/history.json?range=30d&x=1"),
+    "https://modo.example/api/history.json?range=24h",
+  );
 });
 
 test("latency forecast blending, horizon decay, and anomaly detection", () => {

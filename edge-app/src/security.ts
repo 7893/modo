@@ -1,6 +1,21 @@
 export const ROBOTS_TAG =
   "noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate, max-snippet:0, noai, noimageai";
 
+export const NO_STORE_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0";
+
+export function normalizeHistoryRange(raw: string | null): "24h" | "7d" {
+  return (raw || "24h").toLowerCase() === "7d" ? "7d" : "24h";
+}
+
+export function canonicalCacheUrl(requestUrl: string): string {
+  const url = new URL(requestUrl);
+  if (url.pathname === "/api/history.json") {
+    const range = normalizeHistoryRange(url.searchParams.get("range"));
+    return `${url.origin}/api/history.json?range=${range}`;
+  }
+  return `${url.origin}${url.pathname}`;
+}
+
 const BOT_UA_RE =
   /(googlebot|bingbot|msnbot|baiduspider|yandexbot|duckduckbot|applebot|amazonbot|gptbot|oai-searchbot|claudebot|perplexitybot|ccbot|diffbot|imagesiftbot|youbot|petalbot|semrushbot|ahrefsbot|mj12bot|dotbot|rogerbot|twitterbot|linkedinbot|slackbot|telegrambot|discordbot|seznambot|adsbot|exabot|blexbot|coccocbot|barkrowler|qwantify|crawler|spider|slurp|archiver|wayback|bingpreview|googleother|google-inspectiontool|google-extended|apis-google|mediapartners|feedfetcher|chatgpt|openai|claude|anthropic|perplexity|cohere|bytespider|toutiaospider|yisouspider|sogou.*spider|360spider|haosouspider|naver|yeti|daum|facebookexternalhit|facebookcatalog|meta-external|pinterest|whatsapp|commoncrawl|omgili|imagesift|semrush|ahrefs|screaming|sitebulb|censys|shodan|zgrab|nuclei|headlesschrome|phantomjs|puppeteer|playwright|selenium|httrack|jina|firecrawl|crawl4ai|tavily|serpapi|brightdata|oxylabs|scrapingbee|zenrows|scraperapi)/i;
 
@@ -38,7 +53,7 @@ export function buildDocumentCsp(nonce: string): string {
 export function securityHeaders(contentType: string, nonce?: string): Headers {
   const headers = new Headers({
     "Content-Type": contentType,
-    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Cache-Control": NO_STORE_CACHE_CONTROL,
     "Strict-Transport-Security": "max-age=31536000",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
