@@ -1,12 +1,2 @@
-# Local development env for `wrangler dev` (project-level).
-# Copy to `.dev.vars` and fill in real values. `.dev.vars` is gitignored.
-# In production, connection values are Worker secrets and the optional topology
-# hub is a GitHub environment variable.
-API_BACKEND_URL="http://127.0.0.1:8000"
-SUPABASE_URL=""
-SUPABASE_PUBLISHABLE_KEY=""
-INTERNAL_API_SECRET="replace-with-the-same-local-value-as-the-backend"
-TOPOLOGY_HUB_NODE="hub"
-# Optional Cloudflare Access service token credentials when API_BACKEND_URL is Access-protected.
-CF_ACCESS_CLIENT_ID=""
-CF_ACCESS_CLIENT_SECRET=""
+# Optional local dev overrides (copy to .dev.vars; never commit .dev.vars)
+# TOPOLOGY_HUB_NODE=USA

@@ -25,6 +25,8 @@ logs/*.log
 .DS_Store
 .idea/
 .vscode/
-data-bridge/config/nodes.json
-data-bridge/config/nodes.json.bak*
+bridge/.ingest_token
+bridge/config/nodes.json
+bridge/config/nodes.json.bak*
+edge-app/.dev.vars
 worker-configuration.d.ts

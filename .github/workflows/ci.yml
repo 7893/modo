@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   source-policy:
-    name: Source File Size Policy
+    name: Source Policy & Collectors
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -27,18 +27,20 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.13.18'
+          python-version: '3.13'
 
       - name: Enforce 400-line source limit
         run: python scripts/check_source_file_lines.py
 
-  test-backend:
-    name: Backend Unit Tests (Data Bridge)
+      - name: Validate POSIX shell collectors
+        run: sh -n collector/vm-metrics-linux.sh collector/vm-metrics-freebsd.sh
+
+  test-bridge:
+    name: Bridge Unit Tests
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: data-bridge
-
+        working-directory: bridge
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -48,26 +50,24 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.13.18'
+          python-version: '3.13'
           cache: 'pip'
-          cache-dependency-path: data-bridge/requirements.lock
+          cache-dependency-path: bridge/requirements.txt
 
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install --require-hashes -r requirements.lock
+          pip install -r requirements.txt
 
       - name: Run Pytest Suite
-        run: |
-          pytest -v tests/
+        run: pytest -v tests/
 
-  test-frontend:
-    name: Frontend & Edge Worker Verification
+  test-edge:
+    name: Edge Worker Verification
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: edge-app
-
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -77,20 +77,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '26.13.0'
+          node-version: '26'
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: '12.17.0'
+          version: '12.28.0'
 
       - name: Install Dependencies
-        run: |
-          pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
-      - name: Verify Wrangler Types & Build
+      - name: Verify Wrangler Types, Tests & Bundle
         run: |
-          pnpm build:css
           pnpm run cf-typegen
           pnpm run typecheck
           pnpm test

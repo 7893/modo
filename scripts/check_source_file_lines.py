@@ -26,7 +26,6 @@ IGNORED_DIRECTORIES = {
     "venv",
 }
 GENERATED_FILES = {
-    "edge-app/src/tailwind.generated.css",
     "edge-app/worker-configuration.d.ts",
     "edge-app/pnpm-lock.yaml",
 }

@@ -1,1 +1,0 @@
-# MODO Data Bridge Tests

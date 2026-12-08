@@ -1,18 +1,22 @@
 [Unit]
-Description=MODO Telemetry Ingestion Service
+Description=MODO Local Vector-to-MySQL Telemetry Ingest Bridge
+After=network-online.target vector.service
 Wants=network-online.target
-After=network-online.target
 
 [Service]
 Type=simple
-User=modo
-WorkingDirectory=/opt/modo/data-bridge/src
-EnvironmentFile=/etc/modo/modo.env
-ExecStart=/opt/modo/data-bridge/venv/bin/python ingest.py
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/modo/bridge
+Environment=INGEST_BIND=127.0.0.1
+Environment=INGEST_PORT=8120
+Environment=INGEST_TOKEN_FILE=/home/ubuntu/modo/bridge/.ingest_token
+Environment=NODES_CONFIG_PATH=/home/ubuntu/modo/bridge/config/nodes.json
+ExecStart=/home/ubuntu/modo/bridge/venv/bin/python /home/ubuntu/modo/bridge/src/ingest_server.py
 Restart=always
-RestartSec=5
-StandardOutput=journal
-StandardError=journal
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target

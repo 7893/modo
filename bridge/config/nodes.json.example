@@ -1,0 +1,35 @@
+[
+  {
+    "name": "hub-us",
+    "region": "us-east",
+    "group": "US",
+    "provider": "Cloud A",
+    "lat": 39.04,
+    "lng": -77.49,
+    "hub": true
+  },
+  {
+    "name": "node-jp",
+    "region": "ap-tokyo",
+    "group": "JP",
+    "provider": "Cloud A",
+    "lat": 35.68,
+    "lng": 139.65
+  },
+  {
+    "name": "node-sg",
+    "region": "ap-singapore",
+    "group": "SG",
+    "provider": "Cloud B",
+    "lat": 1.35,
+    "lng": 103.82
+  },
+  {
+    "name": "node-cn",
+    "region": "cn-beijing",
+    "group": "CN",
+    "provider": "Cloud C",
+    "lat": 39.90,
+    "lng": 116.41
+  }
+]

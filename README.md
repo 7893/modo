@@ -3,164 +3,88 @@
 [![CI](https://github.com/7893/modo/actions/workflows/ci.yml/badge.svg)](https://github.com/7893/modo/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg?style=flat-square)](LICENSE)
 
-MODO is a configurable multi-cloud telemetry dashboard built with Cloudflare
-Workers, Hono, FastAPI, Prometheus node exporters, and Oracle MySQL HeatWave.
-It collects infrastructure metrics, exposes a private API gateway, and renders a
-six-panel operational dashboard.
+MODO is a multi-cloud infrastructure telemetry platform built around unified push collection
+(**Fluent Bit → Vector**), a minimal intranet MySQL bridge, **Oracle MySQL HeatWave**, and
+a read-only **Cloudflare Worker + Hyperdrive** Pacific cartographic radar dashboard with
+6-hour latency forecasting.
 
-The repository contains reference configuration only. It does not include a
-hosted service, production node inventory, database, or Cloudflare account.
+The repository contains reference configuration only. It does not include production node
+inventories, IP addresses, database credentials, or Cloudflare tokens.
 
 ## Architecture
 
 ```text
+Global VM Fleet (Linux + FreeBSD, IPv4 + IPv6)
+  └─ Fluent Bit exec (30s POSIX collector + TCP 443 RTT probe)
+       │ HTTPS / WireGuard push
+       ▼
+Aggregator Hub (Vector)
+  ├─► Log archival sink (local hot storage → object storage)
+  └─► Localhost HTTP batch (30s) ─► MODO Bridge (127.0.0.1) ─► OCI MySQL HeatWave
+                                  + Daily systemd timer (60d pruning + forecast refresh)
+
 Browser
-   │ HTTPS
-   ▼
-Cloudflare Worker / Hono
-   │ authenticated private proxy
-   ▼
-FastAPI gateway ───────► Oracle MySQL HeatWave
-   ▲                           │
-   │ Prometheus scrape         └─ optional HeatWave AutoML
-   │
-Configured node_exporter fleet
+  └─► Cloudflare Worker (read-only, 15s Edge Cache, strict CSP & bot shield)
+        └─► Cloudflare Hyperdrive (read-only DB user via private Cloudflare Tunnel)
+              └─► OCI MySQL HeatWave (vm_telemetry + latency forecast)
 ```
 
-The backend is intended to remain private. The Worker injects a shared internal
-secret when proxying API requests. Database and node endpoints should not be
-exposed directly to the public Internet.
+## Key Features
 
-## Features
+- **Unified collection**: zero-dependency `/bin/sh` + `awk` collectors for Linux and FreeBSD,
+  measuring CPU, memory, disk, physical NIC throughput, load, uptime, and pure TCP handshake RTT.
+- **Least-privilege separation**: the public-facing Worker connects through Hyperdrive using a
+  strictly read-only MySQL account (`SELECT` only); database writes stay inside the private VCN.
+- **Dual-engine 6-hour latency forecast**: uses Oracle HeatWave AutoML (`sys.ML_PREDICT_ROW`)
+  when enabled and seamlessly falls back to a diurnal 10% trimmed-mean historical baseline with
+  real-time EMA drift calibration.
+- **Viewport-locked Pacific radar UI**: desktop `100vw × 100dvh` layout with zero external CDN
+  dependencies, nonce-protected CSP, forecast-driven great-circle arc pulses, grouped regional
+  sidebar, and a 14-line `24H / 7D` chart (`NET / CPU / MEM / RTT +6H`).
+- **Automated CI checks**: enforces the 400-line per-file source policy, POSIX shell syntax,
+  Python bridge unit tests, TypeScript type-checking, Worker unit tests, and Wrangler bundling.
 
-- Concurrent node_exporter metric collection with CPU counter warm-up.
-- HeatWave-backed telemetry, analytics views, retention, and optional AutoML.
-- Aggregated dashboard API to avoid high-frequency fan-out polling.
-- ECharts fleet, resource, latency, inventory, and diagnostic views.
-- Optional Supabase authentication and realtime updates.
-- Cloudflare Worker proxy with masked upstream errors and scheduled retention.
-- Bounded API rate limiting with trusted Worker client-IP forwarding.
-- CI checks for Python tests, TypeScript, Wrangler packaging, and the 400-line
-  first-party source limit.
-
-## Repository layout
+## Repository Layout
 
 ```text
 modo/
-├── data-bridge/
+├── collector/                  # POSIX sh + awk collectors (Linux & FreeBSD)
+├── bridge/
 │   ├── config/nodes.json.example
-│   ├── src/                    # ingestion, FastAPI modules, schema and AutoML
+│   ├── src/                    # localhost Vector-to-MySQL ingest & maintenance CLI
 │   └── tests/
 ├── edge-app/
-│   ├── src/client/             # browser behavior modules
-│   ├── src/fragments/          # dashboard HTML fragments
-│   ├── src/index.ts            # Worker routes and page composition
+│   ├── src/                    # Cloudflare Worker, Hyperdrive DB queries, forecast, radar UI
+│   ├── tests/
 │   └── wrangler.jsonc
-├── deploy/                     # reference systemd and Tunnel templates
+├── deploy/                     # reference systemd service and timer units
 ├── docs/
-│   ├── deployment/
-│   ├── issues/
-│   └── security/
-├── scripts/
-├── CONTRIBUTING.md
-├── SECURITY.md
-└── LICENSE
+└── scripts/                    # 400-line source policy check
 ```
 
-First-party source files are limited to 400 physical lines. Generated files and
-vendored dependencies are excluded. CI enforces the rule with
-`scripts/check_source_file_lines.py`.
+## Quick Start
 
-## Requirements
-
-- Python 3.13.15
-- Node.js 26.10.0
-- pnpm 12.6.0
-- Cloudflare account for deployment
-- Oracle MySQL HeatWave for database-backed runtime features
-- node_exporter on each monitored node
-
-MySQL, HeatWave, and Docker are not required to run the repository's unit tests.
-
-## Backend development
-
-From the repository root:
+### Local Ingest Bridge
 
 ```bash
 cp .env.example .env
-cp data-bridge/config/nodes.json.example data-bridge/config/nodes.json
-
-python3 -m venv data-bridge/venv
-source data-bridge/venv/bin/activate
-pip install --require-hashes -r data-bridge/requirements.lock
-cd data-bridge
-pytest -v tests/
+cp bridge/config/nodes.json.example bridge/config/nodes.json
+python3 -m venv bridge/venv
+source bridge/venv/bin/activate
+pip install -r bridge/requirements.txt
+cd bridge && pytest -v tests/
 ```
 
-Replace all example values before starting services. The documentation IP
-addresses are non-routable examples.
+### Edge Worker
 
-To run against an Oracle MySQL HeatWave environment you control, follow
-[the HeatWave deployment notes](docs/deployment/ORACLE-HEATWAVE.md). Do not run
-schema initialization against production without a backup and maintenance plan.
-
-## Edge development
+Update the `hyperdrive` ID in `edge-app/wrangler.jsonc` to match your Cloudflare Hyperdrive
+configuration, then run:
 
 ```bash
 cd edge-app
-cp .dev.vars.example .dev.vars
 pnpm install --frozen-lockfile
-pnpm dev
-```
-
-Set `API_BACKEND_URL` and use the same `INTERNAL_API_SECRET` as the backend.
-Supabase values may remain empty when authentication and realtime features are
-not being exercised.
-
-Useful checks:
-
-```bash
-pnpm build:css
 pnpm run cf-typegen
 pnpm run typecheck
-pnpm exec wrangler deploy --dry-run
+pnpm test
+pnpm dev
 ```
-
-`pnpm deploy` performs a real Cloudflare deployment and should only be used
-with an explicitly authorized account and environment.
-
-## Configuration and generated files
-
-- `.env`, `.dev.vars`, and `data-bridge/config/nodes.json` are local and
-  ignored.
-- `edge-app/src/tailwind.generated.css` is generated by `pnpm build:css`.
-- `edge-app/worker-configuration.d.ts` is generated by Wrangler.
-- `TOPOLOGY_HUB_NODE` selects the dashboard aggregation node; when unset, the
-  first configured node is used.
-- Automatic model retraining is disabled in the example configuration and must
-  be explicitly enabled.
-
-## Documentation
-
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [Oracle MySQL HeatWave deployment](docs/deployment/ORACLE-HEATWAVE.md)
-- [Deployment templates](deploy/README.md)
-- [Open-source release checklist](docs/security/OPEN-SOURCE-RELEASE-CHECKLIST.md)
-- [Known Issues](docs/KNOWN-ISSUES.md)
-
-## License
-
-MODO is licensed under the [MIT License](LICENSE).
-
-### Public data boundary
-
-The Worker exposes read-only monitoring data anonymously. Frontend login does not
-restrict these APIs. Node summaries expose only name, region, provider and map
-coordinates; telemetry responses use an explicit public field allowlist and omit
-host addresses. Use non-sensitive node names and approximate public coordinates.
-Keep database credentials and real node configuration outside Git.
-
-Python dependencies are installed from `data-bridge/requirements.lock` with hashes.
-To update intentionally, run `uv pip compile requirements.txt --python-version
-3.13.15 --generate-hashes --output-file requirements.lock` inside `data-bridge`.

@@ -1,27 +1,21 @@
-# MODO Edge Application
+# MODO Edge App
 
-Cloudflare Worker entrypoint and dashboard shell for MODO.
+Read-only Cloudflare Worker serving the Pacific cartographic radar dashboard and cached JSON
+telemetry APIs directly from Oracle MySQL HeatWave via Cloudflare Hyperdrive.
 
-## Structure
+## Endpoints
 
-- `src/index.ts`: Hono routes, authenticated backend proxy, and HTML composition.
-- `src/index.html`: document shell only.
-- `src/fragments/`: six dashboard curtains and the authentication modal.
-- `src/client/`: browser behavior split into core loading, insights, charts, and authentication.
-- `src/tailwind.css`: Tailwind CLI input.
-- `src/tailwind.generated.css`: generated output; do not edit by hand.
+- `GET /` — Viewport-locked radar dashboard with per-request CSP nonce.
+- `GET /api/status.json` — 15s edge-cached latest fleet telemetry and current latency forecast.
+- `GET /api/history.json?range=24h|7d` — 30s edge-cached time-bucketed history plus `+1h..+6h` forecast curves.
+- `GET /robots.txt` — Explicit `Disallow: /`.
 
-The Worker imports HTML, CSS, and `*.client.js` files as text modules and assembles
-one response document. First-party source files must remain at or below 400 lines.
-
-## Commands
+## Local Checks
 
 ```bash
-pnpm install
-pnpm dev
+pnpm install --frozen-lockfile
 pnpm run cf-typegen
-pnpm deploy
+pnpm run typecheck
+pnpm test
+pnpm exec wrangler deploy --dry-run --outdir /tmp/modo-worker-dry-run
 ```
-
-The development and deployment scripts regenerate the static Tailwind stylesheet
-before invoking Wrangler.

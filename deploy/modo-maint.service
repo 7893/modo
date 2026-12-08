@@ -1,0 +1,14 @@
+[Unit]
+Description=MODO MySQL Retention & Forecast Baseline Refresh
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/modo/bridge
+ExecStart=/home/ubuntu/modo/bridge/venv/bin/python /home/ubuntu/modo/bridge/src/maintenance.py --all
+Nice=19
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
