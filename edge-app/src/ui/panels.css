@@ -118,7 +118,7 @@
 }
 .chart-hover-box.show { opacity: 1; }
 
-/* Slim Right Geographic Telemetry Sidebar */
+/* Slim Right Node Status Sidebar */
 .sidebar {
   background: var(--surface);
   display: flex;

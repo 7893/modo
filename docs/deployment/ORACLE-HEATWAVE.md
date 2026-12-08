@@ -1,6 +1,6 @@
 # Oracle MySQL HeatWave Deployment Notes
 
-MODO stores telemetry in Oracle MySQL HeatWave (`modo_db.vm_telemetry`) and serves the
+MODO stores server metrics in Oracle MySQL HeatWave (`modo_db.vm_telemetry`) and serves the
 dashboard through a strictly read-only Cloudflare Hyperdrive connection. Contributors do not
 need MySQL or Docker to run unit tests.
 
@@ -16,10 +16,10 @@ need MySQL or Docker to run unit tests.
    GRANT EXECUTE ON FUNCTION sys.ML_PREDICT_ROW TO 'modo_worker'@'%';
    ```
 
-## Telemetry Schema Columns
+## Metrics Schema Columns
 
 A reference DDL for fresh deployments is provided in `bridge/sql/schema.sql`.
-`vm_telemetry` extends the base telemetry columns with nullable push-metrics columns:
+`vm_telemetry` extends the base metrics columns with nullable push-metrics columns:
 `load1`, `uptime_s`, `disk_total_gb`, `disk_used_gb`, `logs_ok`, and `log_events`.
 When altering a table loaded into HeatWave `RAPID`, unload it first (`SECONDARY_UNLOAD`),
 apply the `ADD COLUMN` statement, and reload (`SECONDARY_LOAD`).

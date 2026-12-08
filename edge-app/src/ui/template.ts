@@ -16,7 +16,7 @@ export function renderDashboardHtml(nonce: string): string {
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <meta name="googlebot" content="noindex, nofollow">
   <meta name="bingbot" content="noindex, nofollow">
-  <title>MODO · 墨斗太平洋节点遥测</title>
+  <title>MODO · 节点状态</title>
   <style>${baseCss}\n${panelsCss}</style>
 </head>
 <body>
@@ -33,7 +33,7 @@ export function renderDashboardHtml(nonce: string): string {
       </svg>
       <span class="brand-title">MODO</span>
       <span class="brand-divider"></span>
-      <span class="brand-sub">墨斗 · 太平洋节点遥测与延迟预测</span>
+      <span class="brand-sub">节点状态与延迟监控</span>
     </div>
 
     <div class="status-strip">
@@ -51,8 +51,8 @@ export function renderDashboardHtml(nonce: string): string {
       <div class="map-plate">
         <div class="plate-bar">
           <div class="plate-caption">
-            <h2>PACIFIC TELEMETRY</h2>
-            <span class="plate-coord" id="plate-coord">88°E — 180° — 68°W · PACIFIC HUB</span>
+            <h2>NODE MAP</h2>
+            <span class="plate-coord" id="plate-coord">88°E — 66°W · PACIFIC VIEW</span>
           </div>
           <div class="filter-tabs" role="tablist" aria-label="Region filter">
             <button class="ftab active" data-filter="all" type="button">ALL</button>
@@ -64,7 +64,7 @@ export function renderDashboardHtml(nonce: string): string {
         </div>
 
         <div class="map-canvas">
-          <svg id="radar-svg" viewBox="4 2 946 508" preserveAspectRatio="xMidYMid meet" role="img" aria-label="MODO Pacific Radar Map"></svg>
+          <svg id="node-map-svg" role="img" aria-label="MODO Node Map"></svg>
         </div>
       </div>
 

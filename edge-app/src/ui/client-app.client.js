@@ -50,7 +50,12 @@
     const hub = nodes.find((n) => n.hub);
     const coordEl = document.getElementById("plate-coord");
     if (coordEl && nodes.length > 0) {
-      coordEl.textContent = "88°E — 180° — 68°W · " + nodes.length + " NODES → " + (hub ? hub.name : "HUB");
+      if (state.activeRegion === "all") {
+        coordEl.textContent = "88°E — 66°W · " + nodes.length + " NODES → " + (hub ? hub.name : "HUB");
+      } else {
+        const subCount = counts[state.activeRegion] ?? 0;
+        coordEl.textContent = state.activeRegion + " FOCUS · " + subCount + " NODES → " + (hub ? hub.name : "HUB");
+      }
     }
   }
 
@@ -259,7 +264,12 @@
   document.querySelectorAll(".ftab").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activeRegion = btn.dataset.filter;
+      if (state.selectedNode && state.activeRegion !== "all" && state.latestStatus) {
+        const sel = (state.latestStatus.nodes || []).find((n) => n.name === state.selectedNode);
+        if (sel && sel.group !== state.activeRegion) state.selectedNode = null;
+      }
       document.querySelectorAll(".ftab").forEach((b) => b.classList.toggle("active", b === btn));
+      updateFilterButtons();
       renderSidebar();
       syncInteraction();
     });

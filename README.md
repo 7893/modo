@@ -1,12 +1,11 @@
-# MODO（墨斗）
+# MODO
 
 [![CI](https://github.com/7893/modo/actions/workflows/ci.yml/badge.svg)](https://github.com/7893/modo/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg?style=flat-square)](LICENSE)
 
-MODO is a multi-cloud infrastructure telemetry platform built around unified push collection
+MODO is a multi-cloud server monitor built around unified push collection
 (**Fluent Bit → Vector**), a minimal intranet MySQL bridge, **Oracle MySQL HeatWave**, and
-a read-only **Cloudflare Worker + Hyperdrive** Pacific cartographic radar dashboard with
-6-hour latency forecasting.
+a read-only **Cloudflare Worker + Hyperdrive** status dashboard with 6-hour latency forecasting.
 
 The repository contains reference configuration only. It does not include production node
 inventories, IP addresses, database credentials, or Cloudflare tokens.
@@ -37,9 +36,9 @@ Browser
 - **Dual-engine 6-hour latency forecast**: uses Oracle HeatWave AutoML (`sys.ML_PREDICT_ROW`)
   when enabled and seamlessly falls back to a diurnal 10% trimmed-mean historical baseline with
   real-time EMA drift calibration.
-- **Viewport-locked Pacific radar UI**: desktop `100vw × 100dvh` layout with zero external CDN
-  dependencies, nonce-protected CSP, forecast-driven great-circle arc pulses, grouped regional
-  sidebar, and a 14-line `24H / 7D` chart (`NET / CPU / MEM / RTT +6H`).
+- **Single-screen node map UI**: responsive `100vw × 100dvh` layout with zero external CDN
+  dependencies, nonce-protected CSP, ocean-compressed Pacific map with region auto-zoom, grouped
+  node sidebar, and a multi-series `24H / 7D` chart (`NET / CPU / MEM / RTT +6H`).
 - **Automated CI checks**: enforces the 400-line per-file source policy, POSIX shell syntax,
   Python bridge unit tests, TypeScript type-checking, Worker unit tests, and Wrangler bundling.
 
@@ -53,7 +52,7 @@ modo/
 │   ├── src/                    # localhost Vector-to-MySQL ingest & maintenance CLI
 │   └── tests/
 ├── edge-app/
-│   ├── src/                    # Cloudflare Worker, Hyperdrive DB queries, forecast, radar UI
+│   ├── src/                    # Cloudflare Worker, Hyperdrive DB queries, forecast, dashboard UI
 │   ├── tests/
 │   └── wrangler.jsonc
 ├── deploy/                     # reference systemd service and timer units

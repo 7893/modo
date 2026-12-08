@@ -1,4 +1,4 @@
-/* MODO — Mineral Slate-Teal Cartographic Telemetry Console (Layout, Masthead & Pacific Map)
+/* MODO — Dark Slate Node Status Console (Layout, Masthead & Node Map)
    Strict 100vw x 100dvh · Zero horizontal/vertical scrollbars */
 :root {
   --bg: #0c1517;
@@ -184,22 +184,22 @@ body {
   min-height: 0;
   min-width: 0;
   position: relative;
-  padding: 4px 6px;
+  padding: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: stretch;
   overflow: hidden;
 }
 
-#radar-svg { width: 100%; height: 100%; display: block; user-select: none; }
+#node-map-svg { width: 100%; height: 100%; display: block; user-select: none; }
 
+.ocean-band { fill: rgba(207, 163, 87, 0.03); stroke: rgba(207, 163, 87, 0.10); stroke-width: 0.7; stroke-dasharray: 3 4; }
+.map-zone-lbl { font-family: var(--mono); font-size: 8px; fill: var(--faint); letter-spacing: 0.14em; }
 .map-grid-line { stroke: rgba(242, 237, 226, 0.055); stroke-width: 0.75; fill: none; }
-.map-grid-eq { stroke: rgba(207, 163, 87, 0.18); stroke-width: 0.8; stroke-dasharray: 4 4; fill: none; }
-.map-frame { stroke: rgba(242, 237, 226, 0.14); stroke-width: 0.8; fill: none; }
+.map-grid-eq { stroke: rgba(207, 163, 87, 0.22); stroke-width: 0.8; stroke-dasharray: 4 4; fill: none; }
 .map-deg { font-family: var(--mono); font-size: 8.5px; fill: var(--faint); letter-spacing: 0.04em; }
 
 .land { fill: #142428; stroke: rgba(93, 184, 168, 0.30); stroke-width: 0.85; stroke-linejoin: round; }
-.radar-ring { fill: none; stroke: rgba(93, 184, 168, 0.085); stroke-width: 0.75; }
 
 .arc-base { fill: none; stroke-width: 1; opacity: 0.34; transition: stroke-width 0.2s, opacity 0.2s; }
 .arc-base.offline { stroke: var(--vermilion-bright) !important; stroke-dasharray: 3 4; opacity: 0.5; }

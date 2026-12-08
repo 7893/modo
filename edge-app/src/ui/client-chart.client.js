@@ -40,7 +40,7 @@
     const nodes = (state.latestStatus && state.latestStatus.nodes) || [];
     if (samples.length < 2 || nodes.length === 0) {
       const t = svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 10.5 });
-      t.textContent = "LOADING TELEMETRY HISTORY...";
+      t.textContent = "LOADING HISTORY...";
       svg.appendChild(t);
       return;
     }

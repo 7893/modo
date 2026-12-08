@@ -31,11 +31,11 @@ export const REGION_CATALOG: Record<string, RegionInfo> = {
 };
 
 const GROUP_PALETTES: Record<RegionGroup, readonly string[]> = {
-  CN: ["#e07a5f", "#d49a6a", "#cc6b7c", "#d98850"],
-  SG: ["#4da884", "#58b89a"],
-  JP: ["#5db8a8", "#72c9be", "#56a0bd", "#7db2d4", "#90c8b0", "#64b2c4"],
-  US: ["#eebf70", "#cfa357", "#b7bd75", "#9bb892", "#dbc99b", "#c5a96b"],
-  OTHER: ["#88a8a3", "#a2b8b3"],
+  CN: ["#f07167", "#f4a261", "#e05780", "#e9c46a"],
+  SG: ["#2ec4b6", "#52b788"],
+  JP: ["#4cc9f0", "#72efdd", "#4895ef", "#90be6d", "#a8dadc", "#64dfdf"],
+  US: ["#ffd166", "#f77f00", "#c7f9cc", "#b5e48c", "#ff9f1c", "#e9c46a"],
+  OTHER: ["#94a3b8", "#cbd5e1"],
 };
 
 export function inferRegionFromName(name: string): string {
