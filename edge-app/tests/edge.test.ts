@@ -17,8 +17,11 @@ import {
 import {
   blendForecast,
   buildHorizonSeries,
+  buildMlBatchQuery,
   isLatencyAnomaly,
   latencyToPeriod,
+  parseMlPrediction,
+  resolveMlTarget,
 } from "../src/forecast.ts";
 import { assignNodeColors, resolveRegion } from "../src/nodes.ts";
 
@@ -101,10 +104,48 @@ test("latency forecast blending, horizon decay, and anomaly detection", () => {
   assert.ok(horizon[0].ms > 175 && horizon[5].ms < horizon[0].ms);
 });
 
+test("HeatWave ML target validation and single-query batching", () => {
+  assert.deepEqual(resolveMlTarget(), {
+    mlSchema: "ML_SCHEMA_admin",
+    trainTable: "modo_db.latency_forecast_train",
+  });
+  assert.deepEqual(resolveMlTarget({ database: "telemetry_db", mlSchema: "ML_SCHEMA_ops" }), {
+    mlSchema: "ML_SCHEMA_ops",
+    trainTable: "telemetry_db.latency_forecast_train",
+  });
+  assert.equal(resolveMlTarget({ mlSchema: "bad; DROP TABLE x" }), null);
+
+  assert.equal(parseMlPrediction('{"Prediction": 142.36}'), 142.4);
+  assert.equal(parseMlPrediction({ ml_results: { predictions: { scrape_duration_ms: 88.12 } } }), 88.1);
+  assert.equal(parseMlPrediction({ Prediction: -5 }), null);
+
+  const batch = buildMlBatchQuery(
+    [
+      { name: "USA", hub: true, cpu_num: 1, mem_num: 10, rx_bps: 0 },
+      { name: "JPA", hub: false, cpu_num: 12.5, mem_num: 40, rx_bps: 2_500_000 },
+      { name: "SGA", hub: false, cpu_num: 5.0, mem_num: 30, rx_bps: 500_000 },
+    ],
+    [
+      { idx: 0, hour: 12, dow: 3 },
+      { idx: 1, hour: 13, dow: 3 },
+    ],
+    "MODO_LATENCY_FORECAST",
+  );
+  assert.ok(batch);
+  assert.match(batch.sql, /UNION ALL/);
+  assert.equal(batch.params[0], "MODO_LATENCY_FORECAST");
+  // 1 handle + (2 non-hub nodes * 2 slots * 7 params each) = 29 params
+  assert.equal(batch.params.length, 29);
+});
+
 test("dynamic region resolution and color assignment", () => {
   const tokyo = resolveRegion("node-1", "ap-tokyo");
   assert.equal(tokyo.group, "JP");
   assert.equal(tokyo.city, "Tokyo");
+
+  const usAlias = resolveRegion("hub-us", "us-east");
+  assert.equal(usAlias.group, "US");
+  assert.equal(usAlias.city, "Ashburn");
 
   const inferred = resolveRegion("us-demo", "");
   assert.equal(inferred.group, "US");

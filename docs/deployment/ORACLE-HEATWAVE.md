@@ -18,6 +18,7 @@ need MySQL or Docker to run unit tests.
 
 ## Telemetry Schema Columns
 
+A reference DDL for fresh deployments is provided in `bridge/sql/schema.sql`.
 `vm_telemetry` extends the base telemetry columns with nullable push-metrics columns:
 `load1`, `uptime_s`, `disk_total_gb`, `disk_used_gb`, `logs_ok`, and `log_events`.
 When altering a table loaded into HeatWave `RAPID`, unload it first (`SECONDARY_UNLOAD`),

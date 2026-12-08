@@ -69,6 +69,16 @@ def test_build_telemetry_rows_correlates_log_activity_first():
     assert usa["logs_ok"] == 0
 
 
+def test_log_activity_tracker_prunes_expired_entries():
+    tracker = ingest_server.LogActivityTracker(active_window_sec=60.0)
+    tracker.record("jpa", 5, now=100.0)
+    tracker.record("sga", 3, now=130.0)
+    assert tracker.tracked_count(now=150.0) == 2
+    assert tracker.tracked_count(now=170.0) == 1
+    assert tracker.snapshot("jpa", now=170.0) == (0, 0)
+    assert tracker.snapshot("sga", now=170.0) == (1, 3)
+
+
 def test_http_server_auth_and_ingest():
     captured = []
 
@@ -77,12 +87,13 @@ def test_http_server_auth_and_ingest():
         return len(rows)
 
     server = ingest_server.create_server("127.0.0.1", 0, "secret-token", {"cnc": "ap-hongkong"}, writer=fake_writer)
+    assert server.daemon_threads is True
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        # Health check works without auth
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
+        # Health check works without auth (including query string)
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health?check=1", timeout=5) as resp:
             assert resp.status == 200
             assert json.loads(resp.read())["ok"] is True
 
@@ -99,13 +110,13 @@ def test_http_server_auth_and_ingest():
         except urllib.error.HTTPError as err:
             assert err.code == 401
 
-        # Valid auth -> 200 and row captured
+        # Valid auth -> 200 and row captured (including query string)
         payload = json.dumps([
             {"vm": "cnc", "source": "log_activity", "log_count": 4},
             {"vm": "cnc", "source": "metrics", "cpu": 2.5, "mem": 27.0, "disk": 17.5, "rtt_ms": 218},
         ]).encode()
         req_ok = urllib.request.Request(
-            f"http://127.0.0.1:{port}/_ingest",
+            f"http://127.0.0.1:{port}/_ingest?batch=1",
             data=payload,
             method="POST",
             headers={"Content-Type": "application/json", "Authorization": "Bearer secret-token"},

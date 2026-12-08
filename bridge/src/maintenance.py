@@ -41,7 +41,7 @@ WITH ranked AS (
             PARTITION BY node_name, HOUR(recorded_at), DAYOFWEEK(recorded_at)
         ) AS cnt
     FROM vm_telemetry
-    WHERE recorded_at >= NOW() - INTERVAL %s DAY
+    WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL %s DAY
       AND status = 'ONLINE'
       AND rtt_ms IS NOT NULL
       AND rtt_ms > 0
@@ -79,7 +79,7 @@ def prune_table_in_chunks(cur, table: str, days: int, chunk: int = 50_000) -> in
     total = 0
     while True:
         cur.execute(
-            f"DELETE FROM `{table}` WHERE recorded_at < NOW() - INTERVAL %s DAY LIMIT %s",
+            f"DELETE FROM `{table}` WHERE recorded_at < UTC_TIMESTAMP() - INTERVAL %s DAY LIMIT %s",
             (days, chunk),
         )
         deleted = cur.rowcount or 0

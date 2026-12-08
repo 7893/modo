@@ -43,11 +43,94 @@ interface EmaRow extends RowDataPacket {
   ema_ms: number;
 }
 
-interface PredRow extends RowDataPacket {
+interface BatchPredRow extends RowDataPacket {
+  node_name: string;
+  slot_idx: number;
   pred: string | Record<string, unknown> | null;
 }
 
+export interface ForecastOptions {
+  database?: string;
+  mlSchema?: string;
+}
+
+interface TimeSlot {
+  idx: number;
+  hour: number;
+  dow: number;
+}
+
 const HORIZON_HOURS = [1, 2, 3, 4, 5, 6];
+const SQL_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export function resolveMlTarget(opts?: ForecastOptions): { mlSchema: string; trainTable: string } | null {
+  const mlSchema = (opts?.mlSchema || "ML_SCHEMA_admin").trim() || "ML_SCHEMA_admin";
+  const database = (opts?.database || "modo_db").trim() || "modo_db";
+  if (!SQL_IDENT_RE.test(mlSchema) || !SQL_IDENT_RE.test(database)) {
+    return null;
+  }
+  return { mlSchema, trainTable: `${database}.latency_forecast_train` };
+}
+
+export function parseMlPrediction(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  const parsed = typeof raw === "string" ? JSON.parse(raw) : (raw as Record<string, unknown>);
+  const mlResults = parsed?.ml_results as Record<string, unknown> | undefined;
+  const predictions = mlResults?.predictions as Record<string, unknown> | undefined;
+  const v = parsed?.Prediction ?? predictions?.scrape_duration_ms;
+  const num = Number(v);
+  return Number.isFinite(num) && num > 0 ? Math.round(num * 10) / 10 : null;
+}
+
+export function buildMlBatchQuery(
+  nodes: readonly Pick<TelemetryNode, "name" | "hub" | "cpu_num" | "mem_num" | "rx_bps">[],
+  slots: readonly TimeSlot[],
+  handle: string,
+): { sql: string; params: (string | number)[] } | null {
+  const activeNodes = nodes.filter((n) => !n.hub);
+  if (activeNodes.length === 0 || slots.length === 0) return null;
+
+  const unions: string[] = [];
+  const params: (string | number)[] = [handle];
+
+  for (const n of activeNodes) {
+    const nodeName = n.name.toLowerCase();
+    const cpu = n.cpu_num ?? 0;
+    const mem = n.mem_num ?? 0;
+    const netMb = Math.round((n.rx_bps / 1_000_000) * 100) / 100;
+    for (const slot of slots) {
+      if (unions.length === 0) {
+        unions.push(
+          "SELECT ? AS node_name, ? AS slot_idx, ? AS hour_of_day, ? AS day_of_week, ? AS cpu_usage_percent, ? AS mem_usage_percent, ? AS net_in_mb",
+        );
+      } else {
+        unions.push("SELECT ?, ?, ?, ?, ?, ?, ?");
+      }
+      params.push(nodeName, slot.idx, slot.hour, slot.dow, cpu, mem, netMb);
+    }
+  }
+
+  const sql = `
+    SELECT
+      req.node_name,
+      req.slot_idx,
+      sys.ML_PREDICT_ROW(
+        JSON_OBJECT(
+          'id', 0,
+          'node_name', req.node_name,
+          'hour_of_day', req.hour_of_day,
+          'day_of_week', req.day_of_week,
+          'cpu_usage_percent', req.cpu_usage_percent,
+          'mem_usage_percent', req.mem_usage_percent,
+          'net_in_mb', req.net_in_mb
+        ),
+        ?,
+        NULL
+      ) AS pred
+    FROM (${unions.join(" UNION ALL ")}) AS req
+  `;
+  return { sql, params };
+}
 
 export function blendForecast(modelMs: number | null, emaMs: number | null): number | null {
   const mOk = modelMs !== null && Number.isFinite(modelMs) && modelMs > 0;
@@ -96,50 +179,44 @@ async function tryHeatwaveMl(
   conn: Connection,
   nodes: readonly TelemetryNode[],
   nowMs: number,
+  opts?: ForecastOptions,
 ): Promise<Map<string, (number | null)[]> | null> {
   try {
+    const target = resolveMlTarget(opts);
+    if (!target) return null;
+
     const [stRows] = await conn.query<StatusRow[]>("SHOW GLOBAL STATUS LIKE 'rapid_ml_status'");
     if (!stRows[0] || stRows[0].Value !== "ON") return null;
 
     const [mRows] = await conn.query<ModelRow[]>(
-      `SELECT model_handle FROM ML_SCHEMA_admin.MODEL_CATALOG
-       WHERE train_table_name = 'modo_db.latency_forecast_train'
+      `SELECT model_handle FROM \`${target.mlSchema}\`.MODEL_CATALOG
+       WHERE train_table_name = ?
          AND task = 'regression' AND model_type IS NOT NULL
        ORDER BY model_id DESC LIMIT 1`,
+      [target.trainTable],
     );
     const handle = mRows[0]?.model_handle;
     if (!handle) return null;
 
-    const slots = [0, ...HORIZON_HOURS].map((h) => utcHourDow(nowMs + h * 3_600_000));
-    const result = new Map<string, (number | null)[]>();
+    const slots: TimeSlot[] = [0, ...HORIZON_HOURS].map((h, idx) => ({
+      idx,
+      ...utcHourDow(nowMs + h * 3_600_000),
+    }));
+    const batch = buildMlBatchQuery(nodes, slots, handle);
+    if (!batch) return null;
 
-    for (const n of nodes) {
-      if (n.hub) continue;
-      const preds: (number | null)[] = [];
-      for (const slot of slots) {
-        const [pRows] = await conn.query<PredRow[]>(
-          `SELECT sys.ML_PREDICT_ROW(
-            JSON_OBJECT('id', 0, 'node_name', ?, 'hour_of_day', ?, 'day_of_week', ?,
-              'cpu_usage_percent', ?, 'mem_usage_percent', ?, 'net_in_mb', ?),
-            ?, NULL
-          ) AS pred`,
-          [
-            n.name.toLowerCase(),
-            slot.hour,
-            slot.dow,
-            n.cpu_num ?? 0,
-            n.mem_num ?? 0,
-            Math.round((n.rx_bps / 1_000_000) * 100) / 100,
-            handle,
-          ],
-        );
-        const raw = pRows[0]?.pred;
-        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-        const v = parsed?.Prediction ?? parsed?.ml_results?.predictions?.scrape_duration_ms;
-        const num = Number(v);
-        preds.push(Number.isFinite(num) && num > 0 ? Math.round(num * 10) / 10 : null);
+    const [pRows] = await conn.query<BatchPredRow[]>(batch.sql, batch.params);
+    const result = new Map<string, (number | null)[]>();
+    for (const row of pRows) {
+      const name = String(row.node_name).toUpperCase();
+      const idx = Number(row.slot_idx);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= slots.length) continue;
+      let preds = result.get(name);
+      if (!preds) {
+        preds = new Array<number | null>(slots.length).fill(null);
+        result.set(name, preds);
       }
-      result.set(n.name, preds);
+      preds[idx] = parseMlPrediction(row.pred);
     }
     return result.size > 0 ? result : null;
   } catch {
@@ -150,6 +227,7 @@ async function tryHeatwaveMl(
 export async function fetchLatencyForecast(
   conn: Connection,
   nodes: readonly TelemetryNode[],
+  opts?: ForecastOptions,
 ): Promise<ForecastPayload> {
   const nowMs = Date.now();
   const [emaRows] = await conn.query<EmaRow[]>(`
@@ -161,7 +239,7 @@ export async function fetchLatencyForecast(
   `);
   const emaMap = new Map(emaRows.map((r) => [String(r.node_name).toUpperCase(), Number(r.ema_ms)]));
 
-  const mlPreds = await tryHeatwaveMl(conn, nodes, nowMs);
+  const mlPreds = await tryHeatwaveMl(conn, nodes, nowMs, opts);
 
   // Load trimmed-mean diurnal baseline from latency_forecast_train + recent 7d telemetry fallback
   const slotMap = new Map<string, number>();

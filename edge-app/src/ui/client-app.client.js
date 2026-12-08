@@ -130,7 +130,7 @@
 
         html +=
           '<div class="s-row' + (isAct ? " active" : "") + (isDim ? " dimmed" : "") + (isOff ? " is-offline" : "") + '" data-node="' + esc(n.name) + '">' +
-            '<div class="s-id"><span class="s-swatch" style="background:' + (isOff ? "#df6547" : n.color) + '"></span><span class="s-code">' + esc(n.name) + "</span></div>" +
+            '<div class="s-id"><span class="s-swatch" style="background:' + esc(isOff ? "#df6547" : n.color) + '"></span><span class="s-code">' + esc(n.name) + "</span></div>" +
             '<div class="s-meters">' +
               '<div class="s-m"><div class="s-mv' + lvl(cpuPct) + '">' + esc(shortPct(n.cpu_num)) + '</div><div class="s-track"><div class="s-fill' + lvl(cpuPct) + '" style="width:' + cpuPct + '%"></div></div></div>' +
               '<div class="s-m"><div class="s-mv' + lvl(memPct) + '">' + esc(shortPct(n.mem_num)) + '</div><div class="s-track"><div class="s-fill mem' + lvl(memPct) + '" style="width:' + memPct + '%"></div></div></div>' +

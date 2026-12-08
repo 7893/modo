@@ -1,7 +1,7 @@
 [
   {
     "name": "hub-us",
-    "region": "us-east",
+    "region": "us-ashburn",
     "group": "US",
     "provider": "Cloud A",
     "lat": 39.04,

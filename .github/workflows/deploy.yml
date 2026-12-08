@@ -58,12 +58,31 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HYPERDRIVE_ID: ${{ secrets.HYPERDRIVE_ID }}
           TOPOLOGY_HUB_NODE: ${{ vars.TOPOLOGY_HUB_NODE }}
+          MYSQL_ML_SCHEMA: ${{ vars.MYSQL_ML_SCHEMA }}
         run: |
           set -euo pipefail
-          deploy_args=(deploy --minify)
+          if [ -z "${HYPERDRIVE_ID:-}" ]; then
+            echo "ERROR: HYPERDRIVE_ID secret is required for Worker deployment."
+            exit 1
+          fi
+          tmp_cfg=".wrangler.deploy.jsonc"
+          trap 'rm -f "$tmp_cfg"' EXIT
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+            cfg.hyperdrive = (cfg.hyperdrive || []).map((h) =>
+              h.binding === "MODO_DB" ? { ...h, id: process.env.HYPERDRIVE_ID } : h
+            );
+            fs.writeFileSync(process.argv[1], JSON.stringify(cfg, null, 2) + "\n");
+          ' "$tmp_cfg"
+          deploy_args=(deploy --minify --config "$tmp_cfg")
           if [ -n "${TOPOLOGY_HUB_NODE:-}" ]; then
             deploy_args+=(--var "TOPOLOGY_HUB_NODE:${TOPOLOGY_HUB_NODE}")
+          fi
+          if [ -n "${MYSQL_ML_SCHEMA:-}" ]; then
+            deploy_args+=(--var "MYSQL_ML_SCHEMA:${MYSQL_ML_SCHEMA}")
           fi
           pnpm exec wrangler "${deploy_args[@]}"
 

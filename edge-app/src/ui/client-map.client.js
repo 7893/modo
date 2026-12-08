@@ -81,6 +81,9 @@
       .sort((a, b) => (a.hub ? -1 : b.hub ? 1 : a.name.localeCompare(b.name)));
     usEast.forEach((n, i) => Object.assign(pos.get(n.name), { lx: 868, ly: 246 + i * 26 }));
 
+    const otherNodes = nodes.filter((n) => n.group === "OTHER").sort((a, b) => a.name.localeCompare(b.name));
+    otherNodes.forEach((n, i) => Object.assign(pos.get(n.name), { lx: 480, ly: 64 + i * 24 }));
+
     return pos;
   }
 

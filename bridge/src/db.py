@@ -52,6 +52,7 @@ def get_pool() -> PooledDB:
         connect_timeout=5,
         read_timeout=15,
         write_timeout=15,
+        init_command="SET time_zone = '+00:00'",
         autocommit=True,
     )
     return _pool
@@ -80,5 +81,6 @@ def direct_connection(read_timeout: int = 300) -> pymysql.Connection:
         connect_timeout=10,
         read_timeout=read_timeout,
         write_timeout=read_timeout,
+        init_command="SET time_zone = '+00:00'",
         autocommit=True,
     )

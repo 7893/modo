@@ -14,6 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -124,9 +125,15 @@ class LogActivityTracker:
         self._lock = threading.Lock()
         self._state: dict[str, tuple[float, int]] = {}
 
+    def _prune_locked(self, ts: float) -> None:
+        expired = [vm for vm, (seen_at, _) in self._state.items() if ts - seen_at > self._window]
+        for vm in expired:
+            del self._state[vm]
+
     def record(self, vm: str, count: int, now: float | None = None) -> None:
         ts = time.time() if now is None else now
         with self._lock:
+            self._prune_locked(ts)
             self._state[vm] = (ts, max(0, count))
 
     def snapshot(self, vm: str, now: float | None = None) -> tuple[int, int]:
@@ -140,8 +147,10 @@ class LogActivityTracker:
             return (1, count)
         return (0, 0)
 
-    def tracked_count(self) -> int:
+    def tracked_count(self, now: float | None = None) -> int:
+        ts = time.time() if now is None else now
         with self._lock:
+            self._prune_locked(ts)
             return len(self._state)
 
 
@@ -252,13 +261,13 @@ def create_server(
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            if self.path == "/health":
+            if urlsplit(self.path).path == "/health":
                 self._send_json(200, {"ok": True, "tracked_logs": tracker.tracked_count()})
                 return
             self._send_json(404, {"error": "not found"})
 
         def do_POST(self) -> None:
-            if self.path != "/_ingest":
+            if urlsplit(self.path).path != "/_ingest":
                 self._send_json(404, {"error": "not found"})
                 return
             if not verify_bearer(self.headers.get("Authorization"), token):
@@ -288,7 +297,9 @@ def create_server(
             logger.info("Ingested %d telemetry rows (%d raw events)", inserted, len(events))
             self._send_json(200, {"ok": True, "inserted": inserted})
 
-    return ThreadingHTTPServer((bind, port), IngestHandler)
+    server = ThreadingHTTPServer((bind, port), IngestHandler)
+    server.daemon_threads = True
+    return server
 
 
 def main() -> int:
