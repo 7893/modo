@@ -1,11 +1,11 @@
 import baseCss from "./base.css";
 import panelsCss from "./panels.css";
-import { PACIFIC_LANDMASSES } from "./map-data.ts";
+import { WORLD_LANDMASSES } from "./map-data.ts";
 import mapClientJs from "./client-map.client.js";
 import chartClientJs from "./client-chart.client.js";
 import appClientJs from "./client-app.client.js";
 
-const LANDMASSES_JSON = JSON.stringify(PACIFIC_LANDMASSES).replace(/</g, "\\u003c");
+const LANDMASSES_JSON = JSON.stringify(WORLD_LANDMASSES).replace(/</g, "\\u003c");
 
 export function renderDashboardHtml(nonce: string): string {
   return `<!DOCTYPE html>
@@ -52,7 +52,7 @@ export function renderDashboardHtml(nonce: string): string {
         <div class="plate-bar">
           <div class="plate-caption">
             <h2>NODE MAP</h2>
-            <span class="plate-coord" id="plate-coord">88°E — 66°W · PACIFIC VIEW</span>
+            <span class="plate-coord" id="plate-coord">135°W — 0° — 155°E · WORLD VIEW</span>
           </div>
           <div class="filter-tabs" role="tablist" aria-label="Region filter">
             <button class="ftab active" data-filter="all" type="button">ALL</button>

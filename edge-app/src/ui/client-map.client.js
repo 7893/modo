@@ -1,22 +1,22 @@
-/* Responsive Pacific-Compressed Node Map with Region Auto-Zoom & Anti-Overlap Layout */
+/* Responsive Atlantic-Centered World Node Map with Region Auto-Zoom & Ring Spread */
 (function () {
   const SVG_NS = "http://www.w3.org/2000/svg";
-  const ALL_LAT_MAX = 56;
-  const ALL_LAT_MIN = -8;
-  // Piecewise-linear longitude bands for ALL view (lon360: 88E -> 146E -> 234(126W) -> 294(66W))
-  // Compresses empty mid-Pacific (88 deg) into 18% width, expanding East Asia & North America to 41% each.
-  const BAND_A_END = 146;
-  const BAND_O_END = 234;
-  const LON_MIN = 88;
-  const LON_MAX = 294;
-  const U_ASIA = 0.41;
-  const U_OCEAN = 0.59;
+  const ALL_LAT_MAX = 58;
+  const ALL_LAT_MIN = -10;
+  // Standard signed longitude bands (-135W -> -65W -> +95E -> +155E):
+  // Left 36% North America | Center 28% Atlantic + Europe/Africa | Right 36% Asia-Pacific
+  const LON_MIN = -135;
+  const BAND_US_END = -65;
+  const BAND_MID_END = 95;
+  const LON_MAX = 155;
+  const U_US = 0.36;
+  const U_MID = 0.64;
 
   const REGION_BOUNDS = {
-    CN: { lonMin: 98, lonMax: 130, latMin: 14, latMax: 47, label: "CHINA FOCUS" },
-    SG: { lonMin: 92, lonMax: 120, latMin: -8, latMax: 18, label: "SINGAPORE FOCUS" },
-    JP: { lonMin: 123, lonMax: 149, latMin: 27, latMax: 47, label: "JAPAN FOCUS" },
-    US: { lonMin: 230, lonMax: 294, latMin: 21, latMax: 52, label: "US FOCUS" }
+    US: { lonMin: -130, lonMax: -66, latMin: 21, latMax: 52 },
+    CN: { lonMin: 98, lonMax: 130, latMin: 14, latMax: 47 },
+    SG: { lonMin: 92, lonMax: 120, latMin: -8, latMax: 18 },
+    JP: { lonMin: 123, lonMax: 149, latMin: 27, latMax: 47 }
   };
 
   const mapState = {
@@ -32,21 +32,17 @@
     return el;
   }
 
-  function toLon360(lon) {
-    return lon < 0 ? lon + 360 : lon;
-  }
-
-  function compressLonU(lon360) {
-    if (lon360 <= BAND_A_END) return ((lon360 - LON_MIN) / (BAND_A_END - LON_MIN)) * U_ASIA;
-    if (lon360 <= BAND_O_END) return U_ASIA + ((lon360 - BAND_A_END) / (BAND_O_END - BAND_A_END)) * (U_OCEAN - U_ASIA);
-    return U_OCEAN + ((lon360 - BAND_O_END) / (LON_MAX - BAND_O_END)) * (1 - U_OCEAN);
+  function worldLonU(lon) {
+    if (lon <= BAND_US_END) return ((lon - LON_MIN) / (BAND_US_END - LON_MIN)) * U_US;
+    if (lon <= BAND_MID_END) return U_US + ((lon - BAND_US_END) / (BAND_MID_END - BAND_US_END)) * (U_MID - U_US);
+    return U_MID + ((lon - BAND_MID_END) / (LON_MAX - BAND_MID_END)) * (1 - U_MID);
   }
 
   function makeProjector(region, W, H) {
     const box = REGION_BOUNDS[region];
     if (!box) {
       return function (lon, lat) {
-        const u = compressLonU(toLon360(lon));
+        const u = worldLonU(lon);
         const v = (ALL_LAT_MAX - lat) / (ALL_LAT_MAX - ALL_LAT_MIN);
         return [Math.round(u * W * 10) / 10, Math.round(v * H * 10) / 10];
       };
@@ -54,7 +50,7 @@
     const lonSpan = box.lonMax - box.lonMin;
     const latSpan = box.latMax - box.latMin;
     return function (lon, lat) {
-      const u = (toLon360(lon) - box.lonMin) / lonSpan;
+      const u = (lon - box.lonMin) / lonSpan;
       const v = (box.latMax - lat) / latSpan;
       return [Math.round(u * W * 10) / 10, Math.round(v * H * 10) / 10];
     };
@@ -70,7 +66,7 @@
   function arcPath(x1, y1, x2, y2, H) {
     const mx = (x1 + x2) / 2;
     const dist = Math.hypot(x2 - x1, y2 - y1);
-    const lift = Math.min(H * 0.24, Math.max(18, dist * 0.16));
+    const lift = Math.min(H * 0.24, Math.max(18, dist * 0.14));
     const my = (y1 + y2) / 2 - lift;
     return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
   }
@@ -84,35 +80,24 @@
     const proj = makeProjector(region, W, H);
     const zoomed = Boolean(REGION_BOUNDS[region]);
 
-    if (!zoomed) {
-      const x1 = Math.round(U_ASIA * W * 10) / 10;
-      const x2 = Math.round(U_OCEAN * W * 10) / 10;
-      bgLayer.appendChild(svgEl("rect", {
-        x: x1, y: 0, width: Math.max(1, x2 - x1), height: H, class: "ocean-band"
-      }));
-      const zl = svgEl("text", { x: (x1 + x2) / 2, y: H - 20, "text-anchor": "middle", class: "map-zone-lbl" });
-      zl.textContent = "PACIFIC · COMPRESSED";
-      bgLayer.appendChild(zl);
-    }
-
     const lons = zoomed
       ? (region === "US" ? [-120, -110, -100, -90, -80, -70] : [100, 105, 110, 115, 120, 125, 130, 135, 140, 145])
-      : [100, 115, 130, 145, 180, -125, -110, -95, -80];
+      : [-120, -95, -70, 0, 60, 105, 125, 145];
     for (const lon of lons) {
       const [x] = proj(lon, 0);
-      if (x < 16 || x > W - 16) continue;
+      if (x < 18 || x > W - 18) continue;
       bgLayer.appendChild(svgEl("line", {
         x1: x, y1: 0, x2: x, y2: H,
-        class: lon === 180 ? "map-grid-eq" : "map-grid-line"
+        class: lon === 0 ? "map-grid-eq" : "map-grid-line"
       }));
       const t = svgEl("text", { x, y: H - 6, "text-anchor": "middle", class: "map-deg" });
-      t.textContent = lon === 180 ? "180°" : (lon > 0 ? lon + "°E" : Math.abs(lon) + "°W");
+      t.textContent = lon === 0 ? "0°" : (lon > 0 ? lon + "°E" : Math.abs(lon) + "°W");
       bgLayer.appendChild(t);
     }
 
     const lats = zoomed ? [50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 0, -5] : [50, 40, 30, 20, 10, 0];
     for (const lat of lats) {
-      const [, y] = proj(120, lat);
+      const [, y] = proj(0, lat);
       if (y < 36 || y > H - 22) continue;
       bgLayer.appendChild(svgEl("line", {
         x1: 0, y1: y, x2: W, y2: y,
@@ -128,7 +113,7 @@
     }
   }
 
-  /* Spread co-located dots in screen pixels and solve tag box overlaps dynamically */
+  /* Spread nearby dots on a generous ring and solve tag box overlaps dynamically */
   function layoutNodes(nodes, region, W, H) {
     const proj = makeProjector(region, W, H);
     const zoomed = Boolean(REGION_BOUNDS[region]);
@@ -144,7 +129,7 @@
       return { n, bx, by, nx: bx, ny: by, lx: bx, ly: by };
     });
 
-    // Cluster dots closer than 15px and separate them evenly on a mini ring
+    // Cluster dots closer than 22px and separate them generously on a ring
     const visited = new Set();
     for (let i = 0; i < raw.length; i++) {
       if (visited.has(i)) continue;
@@ -152,34 +137,34 @@
       visited.add(i);
       for (let j = i + 1; j < raw.length; j++) {
         if (visited.has(j)) continue;
-        if (Math.hypot(raw[j].bx - raw[i].bx, raw[j].by - raw[i].by) < 15) {
+        if (Math.hypot(raw[j].bx - raw[i].bx, raw[j].by - raw[i].by) < 22) {
           cluster.push(raw[j]);
           visited.add(j);
         }
       }
       if (cluster.length > 1) {
         cluster.sort((a, b) => (a.n.hub ? -1 : b.n.hub ? 1 : a.n.name.localeCompare(b.n.name)));
-        const r = Math.min(20, 8 + cluster.length * 2.2);
+        const r = Math.min(34, 15 + cluster.length * 3.5);
         cluster.forEach((item, idx) => {
           const ang = -Math.PI / 2 + (idx / cluster.length) * Math.PI * 2;
-          item.nx = Math.round((item.bx + Math.cos(ang) * r) * 10) / 10;
-          item.ny = Math.round((item.by + Math.sin(ang) * r) * 10) / 10;
+          item.nx = Math.max(16, Math.min(W - 16, Math.round((item.bx + Math.cos(ang) * r) * 10) / 10));
+          item.ny = Math.max(40, Math.min(H - 24, Math.round((item.by + Math.sin(ang) * r) * 10) / 10));
         });
       }
     }
 
-    // Initial side-aware tag anchors
+    // Side-aware tag anchors matching Americas-left / Asia-right composition
     for (const item of raw) {
       const { n, nx, ny } = item;
-      let dx = 52;
+      let dx = 56;
       let dy = 0;
       if (!zoomed) {
-        if (n.group === "CN" || n.group === "SG") dx = -56;
-        else if (n.group === "JP") dx = 56;
-        else if (n.group === "US") dx = n.lon < -105 ? -56 : (n.lon < -85 ? -44 : 56);
+        if (n.group === "US") dx = n.lon < -105 ? (nx > 110 ? -54 : 56) : (n.lon < -85 ? -50 : 58);
+        else if (n.group === "CN" || n.group === "SG") dx = -60;
+        else if (n.group === "JP") dx = nx < W - 95 ? 58 : -58;
         else { dx = 0; dy = -22; }
       } else {
-        dx = nx > W * 0.65 ? -58 : 58;
+        dx = nx > W * 0.62 ? -60 : 60;
       }
       item.lx = Math.max(minX, Math.min(maxX, nx + dx));
       item.ly = Math.max(minY, Math.min(maxY, ny + dy));
@@ -187,7 +172,7 @@
 
     // Iterative box collision resolution for visible tags
     const active = raw.filter((item) => !zoomed || item.n.group === region);
-    for (let pass = 0; pass < 14; pass++) {
+    for (let pass = 0; pass < 18; pass++) {
       let moved = false;
       for (let i = 0; i < active.length; i++) {
         for (let j = i + 1; j < active.length; j++) {
@@ -277,7 +262,7 @@
     const zoomed = Boolean(REGION_BOUNDS[region]);
     const layout = layoutNodes(nodes, region, W, H);
     const hub = nodes.find((n) => n.hub) || nodes[0];
-    const hubPos = layout.get(hub.name) || { nx: W * 0.9, ny: H * 0.4 };
+    const hubPos = layout.get(hub.name) || { nx: W * 0.3, ny: H * 0.35 };
     const focus = state.hoveredNode || state.selectedNode;
 
     for (const n of nodes) {
@@ -338,7 +323,7 @@
         }));
       } else {
         grp.appendChild(svgEl("circle", {
-          cx: p.nx, cy: p.ny, r: isAct ? 5.8 : (zoomed ? 4.8 : 4.2),
+          cx: p.nx, cy: p.ny, r: isAct ? 5.8 : (zoomed ? 5.0 : 4.3),
           fill: fillCol, stroke: "#091012", "stroke-width": 1.2
         }));
       }

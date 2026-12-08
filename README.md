@@ -37,7 +37,7 @@ Browser
   when enabled and seamlessly falls back to a diurnal 10% trimmed-mean historical baseline with
   real-time EMA drift calibration.
 - **Single-screen node map UI**: responsive `100vw × 100dvh` layout with zero external CDN
-  dependencies, nonce-protected CSP, ocean-compressed Pacific map with region auto-zoom, grouped
+  dependencies, nonce-protected CSP, Atlantic-centered world map with region auto-zoom, grouped
   node sidebar, and a multi-series `24H / 7D` chart (`NET / CPU / MEM / RTT +6H`).
 - **Automated CI checks**: enforces the 400-line per-file source policy, POSIX shell syntax,
   Python bridge unit tests, TypeScript type-checking, Worker unit tests, and Wrangler bundling.

@@ -52,7 +52,7 @@ export function resolveRegion(name: string, rawRegion: string | null | undefined
   if (REGION_CATALOG[key]) return REGION_CATALOG[key];
   const fallback = inferRegionFromName(name);
   if (fallback && REGION_CATALOG[fallback]) return REGION_CATALOG[fallback];
-  return { group: "OTHER", city: key || "Global", lon: 180, lat: 20 };
+  return { group: "OTHER", city: key || "Global", lon: 10, lat: 25 };
 }
 
 export function assignNodeColors(

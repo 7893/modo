@@ -51,7 +51,7 @@
     const coordEl = document.getElementById("plate-coord");
     if (coordEl && nodes.length > 0) {
       if (state.activeRegion === "all") {
-        coordEl.textContent = "88°E — 66°W · " + nodes.length + " NODES → " + (hub ? hub.name : "HUB");
+        coordEl.textContent = "135°W — 155°E · " + nodes.length + " NODES → " + (hub ? hub.name : "HUB");
       } else {
         const subCount = counts[state.activeRegion] ?? 0;
         coordEl.textContent = state.activeRegion + " FOCUS · " + subCount + " NODES → " + (hub ? hub.name : "HUB");
