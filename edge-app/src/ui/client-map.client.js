@@ -1,22 +1,15 @@
-/* Responsive Atlantic-Centered World Node Map with Region Auto-Zoom & Ring Spread */
+/* Aspect-Locked True-Proportion Atlantic-Centered World Map with Region Auto-Zoom */
 (function () {
   const SVG_NS = "http://www.w3.org/2000/svg";
-  const ALL_LAT_MAX = 58;
-  const ALL_LAT_MIN = -10;
-  // Standard signed longitude bands (-135W -> -65W -> +95E -> +155E):
-  // Left 36% North America | Center 28% Atlantic + Europe/Africa | Right 36% Asia-Pacific
-  const LON_MIN = -135;
-  const BAND_US_END = -65;
-  const BAND_MID_END = 95;
-  const LON_MAX = 155;
-  const U_US = 0.36;
-  const U_MID = 0.64;
 
-  const REGION_BOUNDS = {
-    US: { lonMin: -130, lonMax: -66, latMin: 21, latMax: 52 },
-    CN: { lonMin: 98, lonMax: 130, latMin: 14, latMax: 47 },
-    SG: { lonMin: 92, lonMax: 120, latMin: -8, latMax: 18 },
-    JP: { lonMin: 123, lonMax: 149, latMin: 27, latMax: 47 }
+  // Target geographic bounds & cos(midLat) horizontal/vertical scale ratio k.
+  // Dynamic fitting expands the shorter axis to fill 100% of W x H with zero distortion.
+  const VIEW_BOUNDS = {
+    all: { lonMin: -136, lonMax: 154, latMin: -20, latMax: 66, k: 0.78 },
+    US:  { lonMin: -128, lonMax: -68, latMin: 22,  latMax: 52, k: 0.79 },
+    CN:  { lonMin: 98,   lonMax: 128, latMin: 15,  latMax: 46, k: 0.86 },
+    SG:  { lonMin: 94,   lonMax: 116, latMin: -7,  latMax: 15, k: 0.98 },
+    JP:  { lonMin: 124,  lonMax: 147, latMin: 28,  latMax: 46, k: 0.80 }
   };
 
   const mapState = {
@@ -32,27 +25,35 @@
     return el;
   }
 
-  function worldLonU(lon) {
-    if (lon <= BAND_US_END) return ((lon - LON_MIN) / (BAND_US_END - LON_MIN)) * U_US;
-    if (lon <= BAND_MID_END) return U_US + ((lon - BAND_US_END) / (BAND_MID_END - BAND_US_END)) * (U_MID - U_US);
-    return U_MID + ((lon - BAND_MID_END) / (LON_MAX - BAND_MID_END)) * (1 - U_MID);
+  function fitView(region, W, H) {
+    const b = VIEW_BOUNDS[region] || VIEW_BOUNDS.all;
+    const lonCenter = (b.lonMin + b.lonMax) / 2;
+    const latCenter = (b.latMin + b.latMax) / 2;
+    let lonSpan = b.lonMax - b.lonMin;
+    let latSpan = b.latMax - b.latMin;
+    const geoRatio = (lonSpan * b.k) / latSpan;
+    const canvasRatio = W / H;
+
+    if (canvasRatio > geoRatio) {
+      lonSpan = (latSpan * canvasRatio) / b.k;
+    } else {
+      latSpan = (lonSpan * b.k) / canvasRatio;
+    }
+    return {
+      lonMin: lonCenter - lonSpan / 2,
+      lonMax: lonCenter + lonSpan / 2,
+      latMin: latCenter - latSpan / 2,
+      latMax: latCenter + latSpan / 2,
+      lonSpan,
+      latSpan
+    };
   }
 
-  function makeProjector(region, W, H) {
-    const box = REGION_BOUNDS[region];
-    if (!box) {
-      return function (lon, lat) {
-        const u = worldLonU(lon);
-        const v = (ALL_LAT_MAX - lat) / (ALL_LAT_MAX - ALL_LAT_MIN);
-        return [Math.round(u * W * 10) / 10, Math.round(v * H * 10) / 10];
-      };
-    }
-    const lonSpan = box.lonMax - box.lonMin;
-    const latSpan = box.latMax - box.latMin;
+  function makeProjector(view, W, H) {
     return function (lon, lat) {
-      const u = (lon - box.lonMin) / lonSpan;
-      const v = (box.latMax - lat) / latSpan;
-      return [Math.round(u * W * 10) / 10, Math.round(v * H * 10) / 10];
+      const x = ((lon - view.lonMin) / view.lonSpan) * W;
+      const y = ((view.latMax - lat) / view.latSpan) * H;
+      return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
     };
   }
 
@@ -66,7 +67,7 @@
   function arcPath(x1, y1, x2, y2, H) {
     const mx = (x1 + x2) / 2;
     const dist = Math.hypot(x2 - x1, y2 - y1);
-    const lift = Math.min(H * 0.24, Math.max(18, dist * 0.14));
+    const lift = Math.min(H * 0.16, Math.max(16, dist * 0.10));
     const my = (y1 + y2) / 2 - lift;
     return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
   }
@@ -77,28 +78,31 @@
     bgLayer.innerHTML = "";
     landLayer.innerHTML = "";
 
-    const proj = makeProjector(region, W, H);
-    const zoomed = Boolean(REGION_BOUNDS[region]);
+    const view = fitView(region, W, H);
+    const proj = makeProjector(view, W, H);
+    const zoomed = region !== "all" && Boolean(VIEW_BOUNDS[region]);
 
-    const lons = zoomed
-      ? (region === "US" ? [-120, -110, -100, -90, -80, -70] : [100, 105, 110, 115, 120, 125, 130, 135, 140, 145])
-      : [-120, -95, -70, 0, 60, 105, 125, 145];
-    for (const lon of lons) {
+    const lonStep = zoomed ? 10 : 30;
+    const lonStart = Math.ceil(view.lonMin / lonStep) * lonStep;
+    for (let lon = lonStart; lon <= view.lonMax; lon += lonStep) {
+      if (lon < -180 || lon > 180) continue;
       const [x] = proj(lon, 0);
-      if (x < 18 || x > W - 18) continue;
+      if (x < 20 || x > W - 20) continue;
       bgLayer.appendChild(svgEl("line", {
         x1: x, y1: 0, x2: x, y2: H,
         class: lon === 0 ? "map-grid-eq" : "map-grid-line"
       }));
       const t = svgEl("text", { x, y: H - 6, "text-anchor": "middle", class: "map-deg" });
-      t.textContent = lon === 0 ? "0°" : (lon > 0 ? lon + "°E" : Math.abs(lon) + "°W");
+      t.textContent = lon === 0 ? "0°" : (lon === 180 || lon === -180 ? "180°" : (lon > 0 ? lon + "°E" : Math.abs(lon) + "°W"));
       bgLayer.appendChild(t);
     }
 
-    const lats = zoomed ? [50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 0, -5] : [50, 40, 30, 20, 10, 0];
-    for (const lat of lats) {
+    const latStep = zoomed ? 10 : 20;
+    const latStart = Math.ceil(view.latMin / latStep) * latStep;
+    for (let lat = latStart; lat <= view.latMax; lat += latStep) {
+      if (lat < -60 || lat > 80) continue;
       const [, y] = proj(0, lat);
-      if (y < 36 || y > H - 22) continue;
+      if (y < 38 || y > H - 22) continue;
       bgLayer.appendChild(svgEl("line", {
         x1: 0, y1: y, x2: W, y2: y,
         class: lat === 0 ? "map-grid-eq" : "map-grid-line"
@@ -111,13 +115,14 @@
     for (const coords of window.__MODO_LANDMASSES__ || []) {
       landLayer.appendChild(svgEl("path", { d: polyPath(coords, proj), class: "land" }));
     }
+    return view;
   }
 
-  /* Spread nearby dots on a generous ring and solve tag box overlaps dynamically */
-  function layoutNodes(nodes, region, W, H) {
-    const proj = makeProjector(region, W, H);
-    const zoomed = Boolean(REGION_BOUNDS[region]);
-    const tagW = 70;
+  /* Spread nearby nodes on a clean ring and place tags radially outward with zero overlap */
+  function layoutNodes(nodes, region, W, H, view) {
+    const proj = makeProjector(view, W, H);
+    const zoomed = region !== "all" && Boolean(VIEW_BOUNDS[region]);
+    const tagW = 68;
     const tagH = 18;
     const minY = 44;
     const maxY = H - 26;
@@ -126,10 +131,10 @@
 
     const raw = nodes.map((n) => {
       const [bx, by] = proj(n.lon, n.lat);
-      return { n, bx, by, nx: bx, ny: by, lx: bx, ly: by };
+      return { n, bx, by, nx: bx, ny: by, lx: bx, ly: by, radial: null };
     });
 
-    // Cluster dots closer than 22px and separate them generously on a ring
+    // Cluster nearby dots (< 22px) and spread them evenly on a ring
     const visited = new Set();
     for (let i = 0; i < raw.length; i++) {
       if (visited.has(i)) continue;
@@ -144,35 +149,36 @@
       }
       if (cluster.length > 1) {
         cluster.sort((a, b) => (a.n.hub ? -1 : b.n.hub ? 1 : a.n.name.localeCompare(b.n.name)));
-        const r = Math.min(34, 15 + cluster.length * 3.5);
+        const r = Math.min(30, 14 + cluster.length * 3.2);
         cluster.forEach((item, idx) => {
           const ang = -Math.PI / 2 + (idx / cluster.length) * Math.PI * 2;
           item.nx = Math.max(16, Math.min(W - 16, Math.round((item.bx + Math.cos(ang) * r) * 10) / 10));
           item.ny = Math.max(40, Math.min(H - 24, Math.round((item.by + Math.sin(ang) * r) * 10) / 10));
+          item.radial = ang;
         });
       }
     }
 
-    // Side-aware tag anchors matching Americas-left / Asia-right composition
+    // Place each tag closely outward from its dot (short clean leaders)
     for (const item of raw) {
-      const { n, nx, ny } = item;
-      let dx = 56;
-      let dy = 0;
-      if (!zoomed) {
-        if (n.group === "US") dx = n.lon < -105 ? (nx > 110 ? -54 : 56) : (n.lon < -85 ? -50 : 58);
-        else if (n.group === "CN" || n.group === "SG") dx = -60;
-        else if (n.group === "JP") dx = nx < W - 95 ? 58 : -58;
-        else { dx = 0; dy = -22; }
-      } else {
-        dx = nx > W * 0.62 ? -60 : 60;
+      const { n, nx, ny, radial } = item;
+      let dx = 0;
+      let dy = -19;
+      if (radial !== null) {
+        dx = Math.cos(radial) * 46;
+        dy = Math.sin(radial) * 24;
+      } else if (!zoomed) {
+        if (n.group === "US") { dx = n.lon < -105 ? -44 : 44; dy = -12; }
+        else if (n.group === "CN" || n.group === "SG") { dx = -46; dy = 0; }
+        else if (n.group === "JP") { dx = nx < W - 85 ? 46 : -46; dy = 0; }
       }
       item.lx = Math.max(minX, Math.min(maxX, nx + dx));
       item.ly = Math.max(minY, Math.min(maxY, ny + dy));
     }
 
-    // Iterative box collision resolution for visible tags
+    // Resolve tag-tag collisions cleanly in 2D
     const active = raw.filter((item) => !zoomed || item.n.group === region);
-    for (let pass = 0; pass < 18; pass++) {
+    for (let pass = 0; pass < 24; pass++) {
       let moved = false;
       for (let i = 0; i < active.length; i++) {
         for (let j = i + 1; j < active.length; j++) {
@@ -181,7 +187,7 @@
           const ox = (tagW + 6) - Math.abs(a.lx - b.lx);
           const oy = (tagH + 5) - Math.abs(a.ly - b.ly);
           if (ox > 0 && oy > 0) {
-            const push = oy / 2 + 0.5;
+            const push = oy / 2 + 0.6;
             if (a.ly <= b.ly) {
               a.ly = Math.max(minY, a.ly - push);
               b.ly = Math.min(maxY, b.ly + push);
@@ -245,11 +251,12 @@
 
     const region = state.activeRegion || "all";
     const { W, H } = measureSize();
+    let view = fitView(region, W, H);
     if (region !== mapState.region || W !== mapState.width || H !== mapState.height) {
       mapState.region = region;
       mapState.width = W;
       mapState.height = H;
-      drawBaseMap(region, W, H);
+      view = drawBaseMap(region, W, H);
     }
 
     const { arcLayer, nodeLayer } = mapState;
@@ -259,10 +266,10 @@
     const nodes = state.latestStatus.nodes || [];
     if (nodes.length === 0) return;
 
-    const zoomed = Boolean(REGION_BOUNDS[region]);
-    const layout = layoutNodes(nodes, region, W, H);
+    const zoomed = region !== "all" && Boolean(VIEW_BOUNDS[region]);
+    const layout = layoutNodes(nodes, region, W, H, view);
     const hub = nodes.find((n) => n.hub) || nodes[0];
-    const hubPos = layout.get(hub.name) || { nx: W * 0.3, ny: H * 0.35 };
+    const hubPos = layout.get(hub.name) || { nx: W * 0.22, ny: H * 0.35 };
     const focus = state.hoveredNode || state.selectedNode;
 
     for (const n of nodes) {
@@ -294,7 +301,7 @@
       }
     }
 
-    const tagW = 70;
+    const tagW = 68;
     const tagH = 18;
 
     for (const n of nodes) {
@@ -312,7 +319,8 @@
       grp.dataset.node = n.name;
 
       const anchorX = p.lx < p.nx - 16 ? p.lx + tagW / 2 : (p.lx > p.nx + 16 ? p.lx - tagW / 2 : p.lx);
-      grp.appendChild(svgEl("line", { x1: p.nx, y1: p.ny, x2: anchorX, y2: p.ly, class: "leader" }));
+      const anchorY = Math.abs(p.lx - p.nx) <= 16 ? (p.ly < p.ny ? p.ly + tagH / 2 : p.ly - tagH / 2) : p.ly;
+      grp.appendChild(svgEl("line", { x1: p.nx, y1: p.ny, x2: anchorX, y2: anchorY, class: "leader" }));
 
       const fillCol = isOff || isAnom ? "#df6547" : n.color;
       if (n.hub) {
