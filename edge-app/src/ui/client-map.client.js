@@ -122,12 +122,12 @@
   function layoutNodes(nodes, region, W, H, view) {
     const proj = makeProjector(view, W, H);
     const zoomed = region !== "all" && Boolean(VIEW_BOUNDS[region]);
-    const tagW = 68;
-    const tagH = 18;
-    const minY = 44;
-    const maxY = H - 26;
-    const minX = tagW / 2 + 8;
-    const maxX = W - tagW / 2 - 8;
+    const tagW = 84;
+    const tagH = 22;
+    const minY = 48;
+    const maxY = H - 24;
+    const minX = tagW / 2 + 6;
+    const maxX = W - tagW / 2 - 6;
 
     const raw = nodes.map((n) => {
       const [bx, by] = proj(n.lon, n.lat);
@@ -301,8 +301,8 @@
       }
     }
 
-    const tagW = 68;
-    const tagH = 18;
+    const tagW = 84;
+    const tagH = 22;
 
     for (const n of nodes) {
       if (zoomed && n.group !== region) continue;
@@ -339,13 +339,13 @@
       grp.appendChild(svgEl("rect", {
         x: p.lx - tagW / 2, y: p.ly - tagH / 2, width: tagW, height: tagH, rx: 2, class: "n-tag-bg"
       }));
-      grp.appendChild(svgEl("circle", { cx: p.lx - tagW / 2 + 6.5, cy: p.ly, r: 2.5, fill: fillCol }));
+      grp.appendChild(svgEl("circle", { cx: p.lx - tagW / 2 + 7.5, cy: p.ly, r: 2.8, fill: fillCol }));
 
-      const tName = svgEl("text", { x: p.lx - tagW / 2 + 12, y: p.ly + 3.2, class: "n-tag-txt" });
+      const tName = svgEl("text", { x: p.lx - tagW / 2 + 14, y: p.ly + 4, class: "n-tag-txt" });
       tName.textContent = n.name;
       grp.appendChild(tName);
 
-      const tSub = svgEl("text", { x: p.lx + tagW / 2 - 4, y: p.ly + 3.1, "text-anchor": "end", class: "n-tag-sub" });
+      const tSub = svgEl("text", { x: p.lx + tagW / 2 - 5, y: p.ly + 3.8, "text-anchor": "end", class: "n-tag-sub" });
       if (isOff) tSub.textContent = "OFF";
       else if (n.hub) tSub.textContent = "HUB";
       else if (n.rtt_ms !== null) tSub.textContent = Math.round(n.rtt_ms) + "ms";

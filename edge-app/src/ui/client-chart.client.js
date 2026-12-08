@@ -32,14 +32,14 @@
     const H = Math.max(72, Math.floor(stage.clientHeight || 130));
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
 
-    const padL = 50, padR = 12, padT = 10, padB = 18;
+    const padL = 56, padR = 6, padT = 8, padB = 20;
     const plotW = Math.max(60, W - padL - padR);
     const plotH = Math.max(24, H - padT - padB);
 
     const samples = state.historySamples || [];
     const nodes = (state.latestStatus && state.latestStatus.nodes) || [];
     if (samples.length < 2 || nodes.length === 0) {
-      const t = svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 10.5 });
+      const t = svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 13 });
       t.textContent = "LOADING HISTORY...";
       svg.appendChild(t);
       return;
@@ -114,8 +114,8 @@
         stroke: "rgba(238, 191, 112, 0.55)", "stroke-width": 1, "stroke-dasharray": "3 3"
       }));
       const nowLbl = svgEl("text", {
-        x: nowX + 4, y: padT + 8, fill: "#eebf70",
-        "font-family": "var(--mono)", "font-size": 8, "letter-spacing": "0.08em"
+        x: nowX + 4, y: padT + 10, fill: "#eebf70",
+        "font-family": "var(--mono)", "font-size": 10, "letter-spacing": "0.06em"
       });
       nowLbl.textContent = "NOW → +6H";
       svg.appendChild(nowLbl);
@@ -132,8 +132,8 @@
         stroke: "rgba(242, 237, 226, 0.08)", "stroke-width": 0.9
       }));
       const lbl = svgEl("text", {
-        x: padL - 6, y: y + 3, "text-anchor": "end",
-        fill: "#768a86", "font-family": "var(--mono)", "font-size": 9
+        x: padL - 6, y: y + 3.5, "text-anchor": "end",
+        fill: "#768a86", "font-family": "var(--mono)", "font-size": 11
       });
       lbl.textContent = state.activeMetric === "net" ? compactRate(val) : (isRtt ? Math.round(val) + "ms" : val.toFixed(0) + "%");
       svg.appendChild(lbl);
@@ -150,8 +150,8 @@
       const idx = Math.round((i / (histTicks - 1)) * (nPts - 1));
       const x = toHistX(idx);
       const t = svgEl("text", {
-        x, y: H - 3, "text-anchor": i === 0 ? "start" : (i === histTicks - 1 && !hasForecast ? "end" : "middle"),
-        fill: "#768a86", "font-family": "var(--mono)", "font-size": 8.8
+        x, y: H - 4, "text-anchor": i === 0 ? "start" : (i === histTicks - 1 && !hasForecast ? "end" : "middle"),
+        fill: "#768a86", "font-family": "var(--mono)", "font-size": 11
       });
       t.textContent = fmtTime(samples[idx].ts, is7d);
       svg.appendChild(t);
@@ -159,8 +159,8 @@
     if (hasForecast) {
       for (const h of [3, 6]) {
         const t = svgEl("text", {
-          x: toFcX(h), y: H - 3, "text-anchor": h === 6 ? "end" : "middle",
-          fill: "#cfa357", "font-family": "var(--mono)", "font-size": 8.8
+          x: toFcX(h), y: H - 4, "text-anchor": h === 6 ? "end" : "middle",
+          fill: "#cfa357", "font-family": "var(--mono)", "font-size": 11
         });
         t.textContent = "+" + h + "h";
         svg.appendChild(t);

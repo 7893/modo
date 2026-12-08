@@ -21,7 +21,8 @@
     activeRange: "24h"
   };
 
-  let pollCounter = POLL_SEC;
+  let syncStep = 0;
+  let syncDir = -1;
   let lastFetchAt = 0;
   let lastHistoryFetchAt = 0;
   let fetchSeq = 0;
@@ -256,8 +257,6 @@
       console.error(err);
       document.getElementById("head-pip").className = "pip err";
       document.getElementById("head-sync").textContent = "ERR";
-    } finally {
-      if (seq === fetchSeq) pollCounter = POLL_SEC;
     }
   }
 
@@ -308,11 +307,15 @@
   fetchAll(true);
 
   let tick = 0;
+  const syncBar = document.getElementById("sync-bar");
   setInterval(() => {
     if (document.hidden) return;
-    pollCounter--;
-    document.getElementById("sync-bar").style.transform = "scaleX(" + Math.max(0, pollCounter / POLL_SEC).toFixed(3) + ")";
-    if (pollCounter <= 0) {
+    syncStep++;
+    const ratio = syncDir === -1 ? (POLL_SEC - syncStep) / POLL_SEC : syncStep / POLL_SEC;
+    syncBar.style.transform = "scaleX(" + Math.max(0, Math.min(1, ratio)).toFixed(4) + ")";
+    if (syncStep >= POLL_SEC) {
+      syncStep = 0;
+      syncDir = -syncDir;
       tick++;
       fetchAll(tick % HISTORY_EVERY_TICKS === 0);
     }

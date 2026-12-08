@@ -21,9 +21,9 @@
   --serif: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
   --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Inter", system-ui, sans-serif;
   --mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --head-h: clamp(36px, 4.2vh, 44px);
-  --side-w: clamp(256px, 18.6vw, 316px);
-  --chart-h: clamp(150px, 21.2vh, 214px);
+  --head-h: clamp(42px, 4.8vh, 50px);
+  --side-w: clamp(320px, 24vw, 410px);
+  --chart-h: clamp(168px, 23.5vh, 236px);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -51,43 +51,43 @@ body {
 /* Masthead */
 .masthead {
   height: var(--head-h);
-  padding: 0 clamp(12px, 1.2vw, 22px);
+  padding: 0 12px;
   border-bottom: 1px solid var(--rule);
   background: rgba(12, 21, 23, 0.95);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   position: relative;
   min-width: 0;
   overflow: hidden;
 }
 
-.brand { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
-.compass-emblem { width: 19px; height: 19px; flex-shrink: 0; color: var(--celadon); }
-.brand-title { font-family: var(--serif); font-size: clamp(13.5px, 1.05vw, 16px); font-weight: 600; letter-spacing: 0.18em; color: var(--ink); line-height: 1; }
-.brand-divider { width: 1px; height: 12px; background: var(--rule-strong); }
-.brand-sub { font-family: var(--serif); font-size: clamp(10.5px, 0.78vw, 12px); letter-spacing: 0.14em; color: var(--muted); white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.compass-emblem { width: 22px; height: 22px; flex-shrink: 0; color: var(--celadon); }
+.brand-title { font-family: var(--serif); font-size: clamp(16px, 1.25vw, 19px); font-weight: 600; letter-spacing: 0.16em; color: var(--ink); line-height: 1; }
+.brand-divider { width: 1px; height: 15px; background: var(--rule-strong); }
+.brand-sub { font-family: var(--serif); font-size: clamp(12.5px, 0.95vw, 14.5px); letter-spacing: 0.12em; color: var(--muted); white-space: nowrap; }
 
 .status-strip {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.15vw, 18px);
+  gap: clamp(10px, 1.1vw, 16px);
   font-family: var(--mono);
-  font-size: clamp(10px, 0.74vw, 11.5px);
+  font-size: clamp(12.5px, 0.92vw, 14px);
   font-variant-numeric: tabular-nums;
   color: var(--sub);
   white-space: nowrap;
 }
 
 .stat-item { display: inline-flex; align-items: center; gap: 5px; }
-.stat-k { color: var(--muted); font-size: clamp(8.5px, 0.6vw, 9.5px); letter-spacing: 0.1em; text-transform: uppercase; }
+.stat-k { color: var(--muted); font-size: clamp(10.5px, 0.76vw, 12px); letter-spacing: 0.08em; text-transform: uppercase; }
 .stat-v { color: var(--ink); font-weight: 500; }
 .stat-v.cel { color: var(--celadon); }
 .stat-v.bra { color: var(--brass-bright); }
 .stat-v.ver { color: var(--vermilion-bright); }
 
-.pip { width: 5.5px; height: 5.5px; border-radius: 50%; background: var(--celadon); flex-shrink: 0; }
+.pip { width: 7px; height: 7px; border-radius: 50%; background: var(--celadon); flex-shrink: 0; }
 .pip.warn { background: var(--brass); }
 .pip.err { background: var(--vermilion-bright); }
 
@@ -99,7 +99,7 @@ body {
   background: var(--celadon-deep);
   width: 100%;
   transform-origin: left center;
-  transition: transform 0.95s linear;
+  transition: transform 1s linear;
   opacity: 0.75;
 }
 
@@ -137,13 +137,13 @@ body {
 
 .plate-bar {
   position: absolute;
-  top: 6px;
-  left: 14px;
-  right: 14px;
+  top: 5px;
+  left: 8px;
+  right: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   z-index: 3;
   pointer-events: none;
 }
@@ -151,14 +151,14 @@ body {
 .plate-caption {
   display: flex;
   align-items: baseline;
-  gap: 9px;
-  background: rgba(9, 16, 18, 0.74);
-  padding: 2px 8px;
+  gap: 8px;
+  background: rgba(9, 16, 18, 0.78);
+  padding: 3px 9px;
   border: 1px solid rgba(242, 237, 226, 0.08);
 }
 
-.plate-caption h2 { font-family: var(--serif); font-size: clamp(10.5px, 0.78vw, 12.5px); font-weight: 500; letter-spacing: 0.12em; color: var(--ink); white-space: nowrap; }
-.plate-coord { font-family: var(--mono); font-size: clamp(8.5px, 0.6vw, 9.5px); letter-spacing: 0.07em; color: var(--muted); white-space: nowrap; }
+.plate-caption h2 { font-family: var(--serif); font-size: clamp(12.5px, 0.95vw, 14.5px); font-weight: 500; letter-spacing: 0.1em; color: var(--ink); white-space: nowrap; }
+.plate-coord { font-family: var(--mono); font-size: clamp(10.5px, 0.78vw, 12px); letter-spacing: 0.06em; color: var(--muted); white-space: nowrap; }
 
 .filter-tabs { display: inline-flex; border: 1px solid var(--rule); background: rgba(11, 20, 22, 0.88); pointer-events: auto; }
 
@@ -168,9 +168,9 @@ body {
   border-right: 1px solid var(--rule);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: clamp(9px, 0.64vw, 10px);
-  letter-spacing: 0.06em;
-  padding: 3px 8px;
+  font-size: clamp(11px, 0.8vw, 12.5px);
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   white-space: nowrap;
@@ -195,7 +195,7 @@ body {
 
 .map-grid-line { stroke: rgba(242, 237, 226, 0.055); stroke-width: 0.75; fill: none; }
 .map-grid-eq { stroke: rgba(207, 163, 87, 0.22); stroke-width: 0.8; stroke-dasharray: 4 4; fill: none; }
-.map-deg { font-family: var(--mono); font-size: 8.5px; fill: var(--faint); letter-spacing: 0.04em; }
+.map-deg { font-family: var(--mono); font-size: 10.5px; fill: var(--faint); letter-spacing: 0.04em; }
 
 .land { fill: #142428; stroke: rgba(93, 184, 168, 0.30); stroke-width: 0.85; stroke-linejoin: round; }
 
@@ -229,7 +229,7 @@ body {
 .node-g.active .n-tag-bg, .node-g:hover .n-tag-bg { fill: rgba(25, 44, 48, 0.98); stroke: var(--brass-bright); }
 .node-g.offline .n-tag-bg, .node-g.anomaly .n-tag-bg { stroke: rgba(223, 101, 71, 0.72); }
 
-.n-tag-txt { font-family: var(--mono); font-size: 9.2px; font-weight: 600; fill: var(--ink); letter-spacing: 0.04em; }
-.n-tag-sub { font-family: var(--mono); font-size: 8.2px; fill: var(--muted); }
+.n-tag-txt { font-family: var(--mono); font-size: 11.5px; font-weight: 600; fill: var(--ink); letter-spacing: 0.03em; }
+.n-tag-sub { font-family: var(--mono); font-size: 10.5px; fill: var(--muted); }
 .node-g.active .n-tag-txt { fill: var(--brass-bright); }
 .node-g.offline .n-tag-txt, .node-g.anomaly .n-tag-sub { fill: var(--vermilion-bright); }
