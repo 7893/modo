@@ -23,26 +23,26 @@ node inventories in the report. Treat any discovered credential as compromised.
 
 MODO expects secrets to be injected at runtime:
 
-- backend settings belong in an ignored `.env`;
-- Worker development settings belong in an ignored `.dev.vars`;
-- production Worker secrets should be managed by Cloudflare or CI secret
-  storage;
-- node inventories belong in ignored `data-bridge/config/nodes.json`;
-- tunnel credentials must remain outside the repository.
+- bridge database and bearer token settings belong in an ignored `.env` or
+  `bridge/.ingest_token` on the aggregator host;
+- node region inventories belong in an ignored `bridge/config/nodes.json`;
+- local Worker overrides belong in an ignored `edge-app/.dev.vars`;
+- production Worker credentials and Hyperdrive bindings are managed in
+  Cloudflare and CI secret storage.
 
 Only placeholder values belong in example files. Never commit database
-passwords, internal API secrets, Supabase server-side secrets, SSH keys, tunnel
-credentials, or production IP inventories.
+passwords, bearer tokens, SSH keys, tunnel credentials, or production IP
+inventories.
 
 ## Deployment boundary
 
-The FastAPI backend is designed as a private gateway. The Cloudflare Worker
-injects `X-Internal-Secret` when proxying requests. Deployments should keep the
-backend and MySQL HeatWave endpoints off the public Internet.
+Database writes stay strictly inside the private network: `bridge/src/ingest_server.py`
+listens only on `127.0.0.1` and requires a bearer token from Vector. The public
+Cloudflare Worker connects through Cloudflare Hyperdrive using a strictly
+read-only (`SELECT` only) MySQL account and never accepts write requests.
 
 Automated tests must use mocks or disposable infrastructure owned by the person
-running the test. Project tests must never infer permission to connect to a
-configured production environment.
+running the test. Project tests must never connect to a production environment.
 
 ## If a secret is committed
 

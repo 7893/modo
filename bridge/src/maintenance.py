@@ -90,14 +90,13 @@ def prune_table_in_chunks(cur, table: str, days: int, chunk: int = 50_000) -> in
 
 
 def run_prune(retention_days: int) -> dict[str, int]:
-    """Prune expired rows from vm_telemetry and vm_telemetry_archive."""
+    """Prune expired rows from vm_telemetry."""
     conn = direct_connection(read_timeout=180)
     try:
         with conn.cursor() as cur:
             raw_del = prune_table_in_chunks(cur, "vm_telemetry", retention_days)
-            arch_del = prune_table_in_chunks(cur, "vm_telemetry_archive", retention_days)
-        logger.info("Pruned %d raw and %d archive rows (>%dd)", raw_del, arch_del, retention_days)
-        return {"deleted_raw": raw_del, "deleted_archive": arch_del}
+        logger.info("Pruned %d telemetry rows (>%dd)", raw_del, retention_days)
+        return {"deleted_raw": raw_del}
     finally:
         conn.close()
 

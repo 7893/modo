@@ -19,7 +19,6 @@ Global VM Fleet (Linux + FreeBSD, IPv4 + IPv6)
        │ HTTPS / WireGuard push
        ▼
 Aggregator Hub (Vector)
-  ├─► Log archival sink (local hot storage → object storage)
   └─► Localhost HTTP batch (30s) ─► MODO Bridge (127.0.0.1) ─► OCI MySQL HeatWave
                                   + Daily systemd timer (60d pruning + forecast refresh)
 

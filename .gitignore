@@ -16,7 +16,6 @@ htmlcov/
 .wrangler/
 dist/
 *.log
-logs/*.log
 .pytest_cache/
 *.swp
 *.tmp
@@ -25,6 +24,8 @@ logs/*.log
 .DS_Store
 .idea/
 .vscode/
+.env.*
+!.env.example
 bridge/.ingest_token
 bridge/config/nodes.json
 bridge/config/nodes.json.bak*

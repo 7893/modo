@@ -216,7 +216,6 @@ body {
   pointer-events: none;
 }
 .arc-pulse.dimmed { opacity: 0.08; }
-.arc-pulse.offline { display: none; }
 
 @keyframes pulseFlow {
   from { stroke-dashoffset: 45; }

@@ -28,13 +28,6 @@ export const REGION_CATALOG: Record<string, RegionInfo> = {
   "us-sanjose": { group: "US", city: "San Jose", lon: -121.89, lat: 37.34 },
 };
 
-export const GROUP_ORDER: readonly { key: RegionGroup; label: string }[] = [
-  { key: "CN", label: "CHINA" },
-  { key: "SG", label: "SINGAPORE" },
-  { key: "JP", label: "JAPAN" },
-  { key: "US", label: "UNITED STATES" },
-];
-
 const GROUP_PALETTES: Record<RegionGroup, readonly string[]> = {
   CN: ["#e07a5f", "#d49a6a", "#cc6b7c", "#d98850"],
   SG: ["#4da884", "#58b89a"],
