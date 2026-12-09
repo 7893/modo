@@ -87,17 +87,33 @@
     const minTs = Math.min(...allPts.map((p) => p.ts));
     const maxTs = Math.max(...allPts.map((p) => p.ts));
     const spanTs = Math.max(1, maxTs - minTs);
-    let maxVal = opts.fixedMax || Math.max(...allPts.map((p) => p.v));
-    if (!opts.fixedMax) maxVal = maxVal <= 0 ? 1 : maxVal * 1.15;
+
+    let yMin = Math.min(...allPts.map((p) => p.v));
+    let yMax = Math.max(...allPts.map((p) => p.v));
+    const minSpan = opts.minSpan || (yMax <= 1 ? 1 : yMax * 0.1);
+    if (yMax - yMin < minSpan) {
+      const mid = (yMax + yMin) / 2;
+      yMin = Math.max(0, mid - minSpan / 2);
+      yMax = yMin + minSpan;
+    } else {
+      const vPad = (yMax - yMin) * 0.15;
+      yMin = Math.max(0, yMin - vPad);
+      yMax = yMax + vPad;
+    }
+    if (opts.clampMax !== undefined && opts.clampMax !== null && yMax > opts.clampMax) {
+      yMax = opts.clampMax;
+      yMin = Math.max(0, Math.min(yMin, yMax - minSpan));
+    }
+    const ySpan = Math.max(1e-6, yMax - yMin);
 
     const xOf = (ts) => pad.l + ((ts - minTs) / spanTs) * cw;
-    const yOf = (v) => pad.t + ch - (Math.max(0, Math.min(maxVal, v)) / maxVal) * ch;
+    const yOf = (v) => pad.t + ch - (Math.max(0, Math.min(1, (v - yMin) / ySpan))) * ch;
 
     for (let i = 0; i <= 3; i++) {
-      const val = (maxVal * i) / 3;
+      const val = yMin + (ySpan * i) / 3;
       const y = yOf(val);
       svgEl("line", { x1: pad.l, y1: y.toFixed(1), x2: W - pad.r, y2: y.toFixed(1), stroke: "rgba(242,237,226,0.08)", "stroke-width": 0.7 }, svg);
-      svgEl("text", { x: pad.l - 5, y: (y + 3.5).toFixed(1), "text-anchor": "end", fill: "#768a86", "font-family": "var(--mono)", "font-size": 11 }, svg).textContent = opts.fmtY ? opts.fmtY(val) : Math.round(val);
+      svgEl("text", { x: pad.l - 5, y: (y + 3.5).toFixed(1), "text-anchor": "end", fill: "#768a86", "font-family": "var(--mono)", "font-size": 11 }, svg).textContent = opts.fmtY ? opts.fmtY(val, ySpan) : Math.round(val);
     }
 
     const tickCount = Math.min(5, Math.max(2, Math.floor(cw / 95)));

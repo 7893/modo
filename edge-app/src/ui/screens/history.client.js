@@ -155,8 +155,9 @@
     }
 
     window.ModoMiniChart.drawMultiLine(svg, lines, {
-      fixedMax: isPct ? 100 : null,
-      fmtY: (v) => isPct ? Math.round(v) + "%" : Math.round(v) + "ms",
+      clampMax: isPct ? 100 : null,
+      minSpan: isPct ? 2 : 10,
+      fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
       fmtX: fmtDateShort,
       fmtTipX: (ts) => new Date(ts).toISOString().slice(0, 10)

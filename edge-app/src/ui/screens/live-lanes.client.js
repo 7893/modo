@@ -179,7 +179,7 @@
       for (const v of vals) if (v !== null) { if (v < lo) lo = v; if (v > hi) hi = v; }
       if (fcPts) for (const pt of fcPts) { if (pt.v < lo) lo = pt.v; if (pt.v > hi) hi = pt.v; }
       if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
-      const minSpan = isNet ? 1024 : (isRtt ? 20 : 10);
+      const minSpan = isNet ? 1024 : (isRtt ? 12 : 4);
       if (hi - lo < minSpan) {
         const center = (hi + lo) / 2;
         lo = Math.max(0, center - minSpan / 2);

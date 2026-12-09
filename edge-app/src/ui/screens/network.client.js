@@ -139,7 +139,7 @@
     window.ModoMiniChart.drawMultiLine(document.getElementById("net-bw-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: rxPts },
       { label: "TX", color: "#eebf70", width: 1.4, points: txPts }
-    ], { fmtY: (v) => fmtRate(v), fmtTipX });
+    ], { minSpan: 1024, fmtY: (v) => fmtRate(v), fmtTipX });
 
     // 4. Right Bottom: TCP Connections & NIC Error/Drop Trend
     const tcpPts = [], errPts = [];
@@ -163,11 +163,11 @@
     if (tcpMode === "err") {
       window.ModoMiniChart.drawMultiLine(document.getElementById("net-tcp-svg"), [
         { label: "ERR/S", color: "#df6547", fill: true, points: errPts }
-      ], { fmtY: (v) => v.toFixed(2), fmtHover: (v) => v.toFixed(2) + "/s", fmtTipX });
+      ], { minSpan: 0.2, fmtY: (v) => v.toFixed(2), fmtHover: (v) => v.toFixed(2) + "/s", fmtTipX });
     } else {
       window.ModoMiniChart.drawMultiLine(document.getElementById("net-tcp-svg"), [
         { label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }
-      ], { fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " conn", fmtTipX });
+      ], { minSpan: 6, fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " conn", fmtTipX });
     }
   }
 

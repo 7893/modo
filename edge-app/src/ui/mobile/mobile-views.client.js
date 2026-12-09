@@ -72,7 +72,7 @@
       { label: "CPU", color: "#5db8a8", fill: true, points: pts((b) => b.cpu) },
       { label: "IOW", color: "#eebf70", width: 1.2, points: pts((b) => b.iow) },
       { label: "STL", color: "#df6547", width: 1.2, points: pts((b) => b.stl) }
-    ], { fixedMax: 100, fmtY: (v) => Math.round(v) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
+    ], { clampMax: 100, minSpan: 2, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
 
     const mf = (n.metric_forecasts && n.metric_forecasts.mem) || null;
     const fcPts = [];
@@ -85,19 +85,19 @@
       { label: "MEM", color: "#4da884", fill: true, points: pts((b) => b.mem) },
       { label: "SWP", color: "#eebf70", width: 1.2, points: pts((b) => b.swp) },
       { label: "EST", color: "#eebf70", width: 1.3, dash: "4 3", points: fcPts }
-    ], { fixedMax: 100, fmtY: (v) => Math.round(v) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
+    ], { clampMax: 100, minSpan: 3, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
 
     document.getElementById("m-dsk-sub").textContent = "R " + mc.fmtRate(n.disk_read_bps) + " · W " + mc.fmtRate(n.disk_write_bps);
     mc.drawMultiLine(document.getElementById("m-dsk-svg"), [
       { label: "R", color: "#5db8a8", fill: true, points: pts((b) => b.dr) },
       { label: "W", color: "#eebf70", width: 1.3, points: pts((b) => b.dw) }
-    ], { fmtY: (v) => mc.fmtRate(v), fmtTipX });
+    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
 
     document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps);
     mc.drawMultiLine(document.getElementById("m-net-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: pts((b) => b.rx) },
       { label: "TX", color: "#eebf70", width: 1.3, points: pts((b) => b.tx) }
-    ], { fmtY: (v) => mc.fmtRate(v), fmtTipX });
+    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
 
     document.getElementById("m-inv-sub").textContent = n.city;
     const kv = [
@@ -187,15 +187,15 @@
     mc.drawMultiLine(document.getElementById("m-bw-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: rxPts },
       { label: "TX", color: "#eebf70", width: 1.4, points: txPts }
-    ], { fmtY: (v) => mc.fmtRate(v), fmtTipX });
+    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
 
     const curTcp = nodes.reduce((a, n) => a + (n.tcp_conns || 0), 0);
     const curErr = nodes.reduce((a, n) => a + (n.net_err_sec || 0), 0);
     document.getElementById("m-tcp-sub").textContent = "TCP " + curTcp + " · ERR " + curErr.toFixed(2) + "/s";
     if (state.tcpMode === "err") {
-      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "ERR", color: "#df6547", fill: true, points: errPts }], { fmtY: (v) => v.toFixed(2), fmtTipX });
+      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "ERR", color: "#df6547", fill: true, points: errPts }], { minSpan: 0.2, fmtY: (v) => v.toFixed(2), fmtHover: (v) => v.toFixed(2) + "/s", fmtTipX });
     } else {
-      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }], { fmtY: (v) => Math.round(v), fmtTipX });
+      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }], { minSpan: 6, fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " conn", fmtTipX });
     }
   }
 
@@ -247,8 +247,10 @@
     }
     document.getElementById("m-long-sub").textContent = (state.slaNode === "ALL" ? target.length + " Nodes" : state.slaNode) + " · " + state.slaMetric.toUpperCase() + " · " + state.slaRange.toUpperCase();
     mc.drawMultiLine(document.getElementById("m-long-svg"), lines, {
-      fixedMax: isPct ? 100 : null,
-      fmtY: (v) => isPct ? Math.round(v) + "%" : Math.round(v) + "ms",
+      clampMax: isPct ? 100 : null,
+      minSpan: isPct ? 2 : 10,
+      fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
+      fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
       fmtX: (ts) => { const d = new Date(ts); return (d.getUTCMonth() + 1) + "/" + d.getUTCDate(); },
       fmtTipX: (ts) => new Date(ts).toISOString().slice(0, 10)
     });
