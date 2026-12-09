@@ -1,0 +1,10 @@
+[Unit]
+Description=Run MODO HeatWave forecast and anomaly precompute hourly
+
+[Timer]
+OnCalendar=*:15:00
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

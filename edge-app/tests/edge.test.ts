@@ -17,6 +17,7 @@ import {
 import {
   blendForecast,
   buildHorizonSeries,
+  buildMetricHorizon,
   buildMlBatchQuery,
   isLatencyAnomaly,
   latencyToPeriod,
@@ -105,6 +106,14 @@ test("latency forecast blending, horizon decay, and anomaly detection", () => {
   assert.equal(horizon[5].h, 6);
   // Drift (+30ms) decays over horizon hours
   assert.ok(horizon[0].ms > 175 && horizon[5].ms < horizon[0].ms);
+
+  const memHor = buildMetricHorizon(now, 45, 55, [46, 47, 48, 49, 48, 47], 0, 100);
+  assert.equal(memHor.length, 6);
+  assert.ok(memHor[0].v > 50 && memHor[5].v < memHor[0].v && memHor[0].v <= 100);
+
+  const netHor = buildMetricHorizon(now, 5000, 1000, [4500, 4200, 4000, 3800, 3600, 3500], 0, null);
+  assert.equal(netHor.length, 6);
+  assert.ok(netHor.every((pt) => pt.v >= 0));
 });
 
 test("HeatWave ML target validation and single-query batching", () => {

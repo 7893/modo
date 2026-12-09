@@ -32,8 +32,6 @@ export function renderDashboardHtml(nonce: string): string {
         <polygon points="12,7 14,12 12,17 10,12" fill="currentColor" stroke="none"/>
       </svg>
       <span class="brand-title">MODO</span>
-      <span class="brand-divider"></span>
-      <span class="brand-sub">Node Status &amp; Latency</span>
     </div>
 
     <div class="status-strip">
@@ -68,43 +66,39 @@ export function renderDashboardHtml(nonce: string): string {
         </div>
       </div>
 
-      <div class="chart-panel">
-        <div class="chart-head">
+      <section class="node-deck" aria-label="Node status by region">
+        <div class="deck-grid" id="side-list"></div>
+      </section>
+    </section>
+
+    <aside class="chart-panel">
+      <div class="chart-head">
+        <div class="chart-head-top">
           <div class="chart-left">
             <button class="back-btn" id="back-fleet" type="button">← ALL</button>
             <span class="chart-title" id="chart-title">Latency &amp; +6h Forecast</span>
-            <span class="chart-inline-stats" id="chart-stats">--</span>
           </div>
-          <div class="chart-controls">
-            <span class="fc-pill" id="fc-pill">BASELINE +6H</span>
-            <div class="metric-switch" role="tablist" aria-label="Time range">
-              <button class="rbtn active" data-range="24h" type="button">24H</button>
-              <button class="rbtn" data-range="7d" type="button">7D</button>
-            </div>
-            <div class="metric-switch" role="tablist" aria-label="Trend metric">
-              <button class="mbtn" data-metric="net" type="button">NET</button>
-              <button class="mbtn" data-metric="cpu" type="button">CPU</button>
-              <button class="mbtn" data-metric="mem" type="button">MEM</button>
-              <button class="mbtn active" data-metric="rtt" type="button">RTT</button>
-            </div>
+          <span class="fc-pill" id="fc-pill">BASELINE +6H</span>
+        </div>
+        <div class="chart-controls">
+          <div class="metric-switch" role="tablist" aria-label="Time range">
+            <button class="rbtn active" data-range="24h" type="button">24H</button>
+            <button class="rbtn" data-range="7d" type="button">7D</button>
+          </div>
+          <div class="metric-switch" role="tablist" aria-label="Trend metric">
+            <button class="mbtn" data-metric="net" type="button">NET</button>
+            <button class="mbtn" data-metric="cpu" type="button">CPU</button>
+            <button class="mbtn" data-metric="mem" type="button">MEM</button>
+            <button class="mbtn active" data-metric="rtt" type="button">RTT</button>
           </div>
         </div>
-
-        <div class="chart-stage" id="chart-stage">
-          <svg id="trend-svg"></svg>
-          <div class="chart-hover-box" id="chart-hover"></div>
-        </div>
+        <div class="chart-inline-stats" id="chart-stats">--</div>
       </div>
-    </section>
 
-    <aside class="sidebar">
-      <div class="side-head">
-        <span>Node</span>
-        <span>CPU · MEM · DSK</span>
-        <span class="r">Net</span>
-        <span class="r">RTT</span>
+      <div class="chart-stage" id="chart-stage">
+        <svg id="trend-svg"></svg>
+        <div class="chart-hover-box" id="chart-hover"></div>
       </div>
-      <div class="side-list" id="side-list"></div>
     </aside>
   </main>
 

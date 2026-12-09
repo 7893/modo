@@ -64,7 +64,7 @@ async function handleStatus(env: Env): Promise<unknown> {
     });
     const online = nodes.filter((n) => n.status === "online").length;
     const logsOk = nodes.filter((n) => n.log_status === "ok").length;
-    const anomalies = nodes.filter((n) => forecast.nodes[n.name]?.anomaly).length;
+    const anomalies = nodes.filter((n) => forecast.nodes[n.name]?.anomaly || forecast.anomalies[n.name]?.flagged).length;
 
     return {
       updated_at: Date.now(),
@@ -75,6 +75,8 @@ async function handleStatus(env: Env): Promise<unknown> {
       nodes: nodes.map((n) => ({
         ...n,
         forecast: forecast.nodes[n.name] || null,
+        metric_forecasts: forecast.metrics[n.name] || {},
+        ml_anomaly: forecast.anomalies[n.name] || null,
       })),
     };
   } finally {

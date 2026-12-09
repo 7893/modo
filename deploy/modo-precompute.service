@@ -1,0 +1,14 @@
+[Unit]
+Description=MODO Hourly HeatWave Forecast & Anomaly Precompute
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=modo
+Group=modo
+WorkingDirectory=/opt/modo/bridge
+ExecStart=/opt/modo/bridge/venv/bin/python /opt/modo/bridge/src/maintenance.py --precompute
+Nice=19
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true

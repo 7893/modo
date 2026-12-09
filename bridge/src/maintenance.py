@@ -6,12 +6,12 @@ import logging
 import os
 import re
 import sys
-import time
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 from db import direct_connection
+from ml_precompute import precompute_forecasts_and_anomalies
 
 logging.basicConfig(
     level=logging.INFO,
@@ -21,7 +21,6 @@ logging.basicConfig(
 logger = logging.getLogger("modo-maint")
 
 SQL_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-MODEL_HANDLE = "MODO_LATENCY_FORECAST"
 
 AGGREGATE_FORECAST_SQL = """
 WITH ranked AS (
@@ -101,11 +100,17 @@ def run_prune(retention_days: int) -> dict[str, int]:
         conn.close()
 
 
-def refresh_forecast_baseline(lookback_days: int = 30, train_ml: bool = True) -> dict:
-    """Rebuild latency_forecast_train from real RTT data and retrain HeatWave ML if enabled."""
+def refresh_forecast_baseline(
+    lookback_days: int = 30,
+    train_ml: bool = True,
+    precompute: bool = True,
+) -> dict:
+    """Rebuild latency_forecast_train and precompute multi-metric HeatWave ML forecasts/anomalies."""
     database = validate_sql_ident(os.getenv("MYSQL_DATABASE", "modo_db"), "MYSQL_DATABASE")
     mysql_user = os.getenv("MYSQL_USER", "")
     ml_schema = os.getenv("MYSQL_ML_SCHEMA") or (f"ML_SCHEMA_{mysql_user}" if mysql_user else "")
+    if ml_schema:
+        validate_sql_ident(ml_schema, "MYSQL_ML_SCHEMA")
     conn = direct_connection(read_timeout=600)
     try:
         with conn.cursor() as cur:
@@ -146,43 +151,36 @@ def refresh_forecast_baseline(lookback_days: int = 30, train_ml: bool = True) ->
                 conn.autocommit(True)
             logger.info("Refreshed latency_forecast_train with %d aggregated rows", len(batch))
 
-            ml_trained = False
-            if train_ml:
-                cur.execute("SHOW GLOBAL STATUS LIKE 'rapid_ml_status'")
-                status_row = cur.fetchone()
-                if status_row and status_row.get("Value") == "ON":
-                    validate_sql_ident(ml_schema, "MYSQL_ML_SCHEMA")
-                    train_table = f"{database}.latency_forecast_train"
-                    try:
-                        cur.execute("CALL sys.ML_MODEL_UNLOAD(%s)", (MODEL_HANDLE,))
-                    except Exception:
-                        pass
-                    try:
-                        cur.execute(
-                            f"DELETE FROM `{ml_schema}`.MODEL_CATALOG WHERE model_handle = %s",
-                            (MODEL_HANDLE,),
-                        )
-                    except Exception:
-                        pass
-                    t0 = time.time()
-                    cur.execute("SET @model_handle = %s", (MODEL_HANDLE,))
-                    cur.execute(
-                        """
-                        CALL sys.ML_TRAIN(
-                            %s,
-                            'scrape_duration_ms',
-                            JSON_OBJECT('task', 'regression', 'exclude_column_list', JSON_ARRAY('id')),
-                            @model_handle
-                        )
-                        """,
-                        (train_table,),
-                    )
-                    cur.execute("CALL sys.ML_MODEL_LOAD(%s, NULL)", (MODEL_HANDLE,))
-                    logger.info("HeatWave ML model trained & loaded in %.1fs", time.time() - t0)
-                    ml_trained = True
-                else:
-                    logger.info("HeatWave rapid_ml_status is OFF; statistical baseline ready")
-            return {"baseline_rows": len(batch), "ml_trained": ml_trained}
+        pre = (
+            precompute_forecasts_and_anomalies(
+                conn, database, ml_schema, lookback_days=lookback_days, retrain_ml=train_ml
+            )
+            if precompute
+            else {"forecast_rows": 0, "anomaly_rows": 0, "engine": "statistical-baseline"}
+        )
+        return {
+            "baseline_rows": len(batch),
+            "ml_trained": pre["engine"] == "heatwave-ml",
+            "forecast_rows": pre["forecast_rows"],
+            "anomaly_rows": pre["anomaly_rows"],
+            "engine": pre["engine"],
+        }
+    finally:
+        conn.close()
+
+
+def run_precompute_only(lookback_days: int = 30) -> dict:
+    """Fast hourly refresh of precomputed RTT/NET/MEM forecasts and ML anomalies."""
+    database = validate_sql_ident(os.getenv("MYSQL_DATABASE", "modo_db"), "MYSQL_DATABASE")
+    mysql_user = os.getenv("MYSQL_USER", "")
+    ml_schema = os.getenv("MYSQL_ML_SCHEMA") or (f"ML_SCHEMA_{mysql_user}" if mysql_user else "")
+    if ml_schema:
+        validate_sql_ident(ml_schema, "MYSQL_ML_SCHEMA")
+    conn = direct_connection(read_timeout=600)
+    try:
+        return precompute_forecasts_and_anomalies(
+            conn, database, ml_schema, lookback_days=lookback_days, retrain_ml=False
+        )
     finally:
         conn.close()
 
@@ -194,19 +192,22 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description="MODO MySQL maintenance and forecast refresh")
     parser.add_argument("--prune", action="store_true", help="Prune telemetry older than retention days")
-    parser.add_argument("--refresh-forecast", action="store_true", help="Refresh latency baseline & HeatWave ML")
-    parser.add_argument("--all", action="store_true", help="Run both prune and forecast refresh")
+    parser.add_argument("--refresh-forecast", action="store_true", help="Refresh baselines, retrain HeatWave ML & precompute")
+    parser.add_argument("--precompute", action="store_true", help="Fast hourly precompute of RTT/NET/MEM forecasts & anomalies")
+    parser.add_argument("--all", action="store_true", help="Run prune, baseline refresh, ML retrain, and precompute")
     parser.add_argument("--retention-days", type=int, default=int(os.getenv("RETENTION_DAYS", "60")))
     parser.add_argument("--lookback-days", type=int, default=30)
     args = parser.parse_args()
 
-    if not (args.prune or args.refresh_forecast or args.all):
-        parser.error("Specify --prune, --refresh-forecast, or --all")
+    if not (args.prune or args.refresh_forecast or args.precompute or args.all):
+        parser.error("Specify --prune, --refresh-forecast, --precompute, or --all")
 
     if args.prune or args.all:
         run_prune(max(7, args.retention_days))
     if args.refresh_forecast or args.all:
-        refresh_forecast_baseline(lookback_days=max(1, args.lookback_days), train_ml=True)
+        refresh_forecast_baseline(lookback_days=max(1, args.lookback_days), train_ml=True, precompute=True)
+    elif args.precompute:
+        run_precompute_only(lookback_days=max(1, args.lookback_days))
     return 0
 
 

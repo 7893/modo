@@ -9,6 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import maintenance  # noqa: E402
+import ml_precompute  # noqa: E402
 
 
 def test_validate_sql_ident():
@@ -124,3 +125,32 @@ def test_refresh_forecast_baseline_uses_atomic_transaction_and_rolls_back(monkey
     assert ("rollback",) in events
     assert ("commit",) not in events
     assert ("autocommit", True) in events
+
+
+def test_ml_precompute_parsers_and_horizon_slots():
+    from datetime import datetime, timezone
+
+    slots = ml_precompute.build_horizon_slots(datetime(2026, 12, 9, 10, 42, tzinfo=timezone.utc))
+    assert len(slots) == 7
+    assert slots[0]["h"] == 0 and slots[0]["hour_of_day"] == 10
+    assert slots[6]["h"] == 6 and slots[6]["hour_of_day"] == 16
+    assert slots[0]["day_of_week"] == 4  # Wednesday -> MySQL DAYOFWEEK = 4
+
+    assert ml_precompute.parse_regression_result({"Prediction": 168.4}, "scrape_duration_ms") == 168.4
+    assert (
+        ml_precompute.parse_regression_result(
+            {"Prediction": None, "ml_results": '{"predictions": {"net_bps": 4200.5}}'},
+            "net_bps",
+        )
+        == 4200.5
+    )
+
+    flagged, score = ml_precompute.parse_anomaly_result(
+        {"Prediction": 1, "ml_results": '{"predictions": {"is_anomaly": 1}, "probabilities": {"anomaly": 0.9124}}'}
+    )
+    assert flagged is True and score == 0.912
+
+    flagged2, score2 = ml_precompute.parse_anomaly_result(
+        {"Prediction": 0, "ml_results": '{"predictions": {"is_anomaly": 0}, "probabilities": {"normal": 0.96}}'}
+    )
+    assert flagged2 is False and score2 == 0.04
