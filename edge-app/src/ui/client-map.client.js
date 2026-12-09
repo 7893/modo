@@ -64,15 +64,17 @@
     }).join(" ") + " Z";
   }
 
-  function arcPath(x1, y1, x2, y2, W, H, fanIndex, fanTotal) {
+  function arcPath(x1, y1, x2, y2, W, H, fanIndex, fanTotal, neutralY) {
     const mx = (x1 + x2) / 2;
     const dist = Math.hypot(x2 - x1, y2 - y1);
     const yAvg = (y1 + y2) / 2;
     if (fanTotal > 0) {
       const u = fanTotal === 1 ? 0.5 : fanIndex / (fanTotal - 1);
-      const baseBow = Math.min(H * 0.13, Math.max(22, W * 0.062));
-      const bow = baseBow * (1.25 - 0.80 * u);
-      const targetYm = Math.max(Math.max(48, H * 0.12), Math.min(H * 0.68, yAvg - bow));
+      const posBias = Math.max(-1, Math.min(1, (neutralY - y1) / (H * 0.22)));
+      const rankBias = fanTotal === 1 ? 0 : (1 - 2 * u);
+      const dir = 0.55 * posBias + 0.45 * rankBias;
+      const maxBow = Math.min(H * 0.135, Math.max(22, W * 0.065));
+      const targetYm = Math.max(Math.max(48, H * 0.12), Math.min(H - 42, yAvg - maxBow * dir));
       const my = 2 * targetYm - yAvg;
       return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
     }
@@ -274,6 +276,7 @@
     const hubPos = layout.get(hub.name) || { nx: W * 0.22, ny: H * 0.35 };
     const focus = state.hoveredNode || state.selectedNode;
 
+    const neutralY = makeProjector(view, W, H)(0, 26)[1];
     const longHaul = nodes
       .filter((n) => {
         if (n.hub || (zoomed && n.group !== region)) return false;
@@ -293,7 +296,7 @@
       const p = layout.get(n.name);
       if (!p) continue;
       const idx = fanRank.has(n.name) ? fanRank.get(n.name) : -1;
-      const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, W, H, idx, idx >= 0 ? longHaul.length : 0);
+      const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, W, H, idx, idx >= 0 ? longHaul.length : 0, neutralY);
       const isOff = n.status !== "online";
       const isAnom = Boolean(n.forecast && n.forecast.anomaly);
       const isAct = focus === n.name;
