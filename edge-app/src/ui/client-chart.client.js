@@ -85,11 +85,11 @@
 
     if (visibleNodes.length === 0) return;
 
-    const padL = 58, padR = 54, padT = 16, padB = 22;
-    const plotW = Math.max(100, W - padL - padR);
+    const padL = 52, padR = 48, padT = 16, padB = 22;
+    const plotW = Math.max(80, W - padL - padR);
     const plotH = Math.max(80, H - padT - padB);
     const hasForecast = supportsForecast && visibleNodes.some((n) => getMetricHorizon(state, n.name, metric).length > 0);
-    const histW = hasForecast ? plotW * 0.76 : plotW;
+    const histW = hasForecast ? plotW * 0.74 : plotW;
     const fcW = hasForecast ? plotW - histW : 0;
     const nowX = padL + histW;
     const nPts = samples.length;
@@ -97,7 +97,7 @@
     const toFcX = (h) => nowX + (h / 6) * fcW;
 
     // Subtle vertical time gridlines shared across all VM lanes
-    const histTicks = histW > 320 ? 5 : 4;
+    const histTicks = histW > 260 ? 4 : 3;
     for (let i = 0; i < histTicks; i++) {
       const idx = Math.round((i / (histTicks - 1)) * (nPts - 1));
       const x = toHistX(idx);

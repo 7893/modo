@@ -66,8 +66,8 @@ export function renderDashboardHtml(nonce: string): string {
         </div>
       </div>
 
-      <section class="sidebar bottom-deck" aria-label="Node status list">
-        <div class="deck-split" id="side-list"></div>
+      <section class="sidebar bottom-deck" aria-label="Node status matrix">
+        <div class="matrix-wrap" id="side-list"></div>
       </section>
     </section>
 
