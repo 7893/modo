@@ -75,10 +75,11 @@ modo/
 │   │   │   ├── forecast.ts
 │   │   │   └── nodes.ts
 │   │   └── ui/
-│   │       ├── template.ts           # 5-screen HTML document assembly
-│   │       ├── styles/               # base.css, live.css, screens.css, mobile.css
+│   │       ├── template.ts           # Desktop 5-screen HTML assembly
+│   │       ├── styles/               # Desktop styles (base, live, screens)
 │   │       ├── shared/               # map-data.ts, mini-chart.client.js
-│   │       └── screens/              # 1-to-1 client controllers for all 5 screens
+│   │       ├── screens/              # Desktop 1-to-1 client controllers
+│   │       └── mobile/               # Dedicated native-first mobile UI (?view=mobile)
 │   ├── tests/
 │   └── wrangler.jsonc
 ├── deploy/                           # Reference systemd services & timers

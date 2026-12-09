@@ -8,12 +8,14 @@ import {
   canonicalCacheUrl,
   generateCspNonce,
   isBotOrProbe,
+  isMobileRequest,
   normalizeHistoryRange,
   normalizeLongRange,
   plainError,
   robotsResponse,
   securityHeaders,
 } from "./http/security.ts";
+import { renderMobileHtml } from "./ui/mobile/mobile-template.ts";
 import { renderDashboardHtml } from "./ui/template.ts";
 
 export interface Env {
@@ -127,11 +129,11 @@ export default {
     try {
       if (path === "/" || path === "/index.html") {
         const nonce = generateCspNonce();
-        const html = renderDashboardHtml(nonce);
-        return new Response(html, {
-          status: 200,
-          headers: securityHeaders("text/html; charset=utf-8", nonce),
-        });
+        const mobile = isMobileRequest(request);
+        const html = mobile ? renderMobileHtml(nonce) : renderDashboardHtml(nonce);
+        const headers = securityHeaders("text/html; charset=utf-8", nonce);
+        headers.set("Vary", "User-Agent, Sec-CH-UA-Mobile");
+        return new Response(html, { status: 200, headers });
       }
 
       if (path === "/api/status.json") {

@@ -10,6 +10,7 @@ import {
   canonicalCacheUrl,
   generateCspNonce,
   isBotOrProbe,
+  isMobileRequest,
   normalizeHistoryRange,
   robotsResponse,
   securityHeaders,
@@ -178,6 +179,20 @@ test("dynamic region resolution and color assignment", () => {
   assert.ok(colors.JP1.startsWith("#"));
 });
 
+test("mobile device detection and explicit view override", () => {
+  const iphone = new Request("https://example.com/", {
+    headers: { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148" },
+  });
+  const desktop = new Request("https://example.com/", {
+    headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0" },
+  });
+  assert.equal(isMobileRequest(iphone), true);
+  assert.equal(isMobileRequest(desktop), false);
+  assert.equal(isMobileRequest(new Request("https://example.com/?view=mobile", { headers: desktop.headers })), true);
+  assert.equal(isMobileRequest(new Request("https://example.com/?view=desktop", { headers: iphone.headers })), false);
+  assert.equal(isMobileRequest(new Request("https://example.com/", { headers: { "sec-ch-ua-mobile": "?1" } })), true);
+});
+
 test("client JavaScript modules parse with valid syntax", () => {
   const uiDir = path.resolve(import.meta.dirname, "../src/ui");
   for (const file of [
@@ -189,6 +204,9 @@ test("client JavaScript modules parse with valid syntax", () => {
     "screens/network.client.js",
     "screens/history.client.js",
     "screens/app.client.js",
+    "mobile/mobile-home.client.js",
+    "mobile/mobile-views.client.js",
+    "mobile/mobile-app.client.js",
   ]) {
     const code = fs.readFileSync(path.join(uiDir, file), "utf8");
     assert.doesNotThrow(() => new vm.Script(code, { filename: file }));

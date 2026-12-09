@@ -1,0 +1,290 @@
+/* MODO Mobile Tabs 2–4: NODES Diagnostics, NETWORK Jitter & SLA 30-Day Blocks */
+(function () {
+  const REGIONS = [
+    { key: "CN", label: "CHINA" },
+    { key: "SG", label: "SINGAPORE" },
+    { key: "JP", label: "JAPAN" },
+    { key: "US", label: "UNITED STATES" }
+  ];
+
+  function percentile(sorted, p) {
+    if (!sorted.length) return null;
+    return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))];
+  }
+
+  function rttStats(samples, name) {
+    const vals = [];
+    for (const s of samples) {
+      const b = s.nodes && s.nodes[name];
+      if (b && b.rtt !== null && b.rtt !== undefined && b.rtt > 0) vals.push(b.rtt);
+    }
+    if (!vals.length) return null;
+    vals.sort((a, b) => a - b);
+    const min = vals[0], max = vals[vals.length - 1];
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const p95 = percentile(vals, 95);
+    return { min, avg, p95, max, jitter: Math.max(0, p95 - min) };
+  }
+
+  function renderNodes(state, onPickNode) {
+    if (!state.latestStatus) return;
+    const mc = window.ModoMiniChart;
+    const esc = mc.esc;
+    const nodes = state.latestStatus.nodes || [];
+    if (!nodes.length) return;
+
+    let active = state.detailNode;
+    if (!active || !nodes.some((n) => n.name === active)) {
+      active = nodes[0].name;
+      state.detailNode = active;
+    }
+
+    const chips = document.getElementById("m-node-chips");
+    chips.innerHTML = nodes.map((n) => {
+      const dot = n.status !== "online" ? "#df6547" : n.color;
+      return '<button class="m-chip' + (n.name === active ? " active" : "") + '" data-node="' + esc(n.name) + '" type="button"><span class="m-dot" style="background:' + esc(dot) + '"></span>' + esc(n.name) + "</button>";
+    }).join("");
+    chips.querySelectorAll(".m-chip").forEach((el) => {
+      el.addEventListener("click", () => onPickNode(el.dataset.node));
+    });
+    const actChip = chips.querySelector(".m-chip.active");
+    if (actChip && actChip.scrollIntoView) actChip.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+
+    const n = nodes.find((x) => x.name === active) || nodes[0];
+    const inv = n.inventory || {};
+    const memUsed = (n.mem_total_bytes && n.mem_avail_bytes !== null) ? mc.fmtBytes(n.mem_total_bytes - n.mem_avail_bytes) : "--";
+    const rttTxt = n.hub ? "HUB" : (n.rtt_ms !== null ? Math.round(n.rtt_ms) + " ms" : "--");
+
+    document.getElementById("m-node-tiles").innerHTML =
+      '<div class="m-tile"><div class="m-tile-k">CPU USAGE</div><div class="m-tile-v c-cel">' + (n.cpu_num !== null ? n.cpu_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">IOW ' + (n.cpu_iowait !== null ? n.cpu_iowait.toFixed(1) + "%" : "--") + " · STL " + (n.cpu_steal !== null ? n.cpu_steal.toFixed(1) + "%" : "--") + "</div></div>" +
+      '<div class="m-tile"><div class="m-tile-k">MEMORY</div><div class="m-tile-v" style="color:var(--forest)">' + (n.mem_num !== null ? n.mem_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">' + esc(memUsed) + " · Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(0) + "%" : "N/A") + "</div></div>" +
+      '<div class="m-tile"><div class="m-tile-k">ROOT DISK</div><div class="m-tile-v">' + (n.disk_num !== null ? n.disk_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">' + (n.disk_used_gb !== null && n.disk_total_gb !== null ? n.disk_used_gb.toFixed(1) + " / " + n.disk_total_gb.toFixed(1) + " GB" : "--") + "</div></div>" +
+      '<div class="m-tile"><div class="m-tile-k">LINK &amp; TCP</div><div class="m-tile-v c-bra">' + esc(rttTxt) + '</div><div class="m-tile-s">TCP ' + (n.tcp_conns !== null ? n.tcp_conns : "--") + " · ERR " + (n.net_err_sec !== null ? n.net_err_sec.toFixed(1) + "/s" : "--") + "</div></div>";
+
+    const samples = state.historySamples || [];
+    const pts = (fn) => samples.map((s) => ({ ts: s.ts, v: s.nodes && s.nodes[n.name] ? fn(s.nodes[n.name]) : null }));
+    const fmtTipX = state.activeRange === "7d"
+      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + mc.fmtClock(ts); }
+      : mc.fmtClock;
+
+    document.getElementById("m-cpu-sub").textContent = "LD " + (n.load1 !== null ? n.load1.toFixed(2) : "--") + " / " + (n.load5 !== null ? n.load5.toFixed(2) : "--") + " / " + (n.load15 !== null ? n.load15.toFixed(2) : "--");
+    mc.drawMultiLine(document.getElementById("m-cpu-svg"), [
+      { label: "CPU", color: "#5db8a8", fill: true, points: pts((b) => b.cpu) },
+      { label: "IOW", color: "#eebf70", width: 1.2, points: pts((b) => b.iow) },
+      { label: "STL", color: "#df6547", width: 1.2, points: pts((b) => b.stl) }
+    ], { fixedMax: 100, fmtY: (v) => Math.round(v) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
+
+    const mf = (n.metric_forecasts && n.metric_forecasts.mem) || null;
+    const fcPts = [];
+    if (mf && Array.isArray(mf.horizon) && mf.horizon.length > 0 && samples.length > 0) {
+      fcPts.push({ ts: samples[samples.length - 1].ts, v: n.mem_num });
+      for (const h of mf.horizon) fcPts.push({ ts: h.ts, v: h.v });
+    }
+    document.getElementById("m-mem-sub").textContent = mf && mf.predicted !== null ? "+6h est " + mf.predicted.toFixed(1) + "%" : "Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(1) + "%" : "N/A");
+    mc.drawMultiLine(document.getElementById("m-mem-svg"), [
+      { label: "MEM", color: "#4da884", fill: true, points: pts((b) => b.mem) },
+      { label: "SWP", color: "#eebf70", width: 1.2, points: pts((b) => b.swp) },
+      { label: "EST", color: "#eebf70", width: 1.3, dash: "4 3", points: fcPts }
+    ], { fixedMax: 100, fmtY: (v) => Math.round(v) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
+
+    document.getElementById("m-dsk-sub").textContent = "R " + mc.fmtRate(n.disk_read_bps) + " · W " + mc.fmtRate(n.disk_write_bps);
+    mc.drawMultiLine(document.getElementById("m-dsk-svg"), [
+      { label: "R", color: "#5db8a8", fill: true, points: pts((b) => b.dr) },
+      { label: "W", color: "#eebf70", width: 1.3, points: pts((b) => b.dw) }
+    ], { fmtY: (v) => mc.fmtRate(v), fmtTipX });
+
+    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps);
+    mc.drawMultiLine(document.getElementById("m-net-svg"), [
+      { label: "RX", color: "#5db8a8", fill: true, points: pts((b) => b.rx) },
+      { label: "TX", color: "#eebf70", width: 1.3, points: pts((b) => b.tx) }
+    ], { fmtY: (v) => mc.fmtRate(v), fmtTipX });
+
+    document.getElementById("m-inv-sub").textContent = n.city;
+    const kv = [
+      ["OS", inv.os_name || "--"],
+      ["Kernel", inv.kernel || "--"],
+      ["Architecture", (inv.arch || "--") + (inv.cpu_cores ? " · " + inv.cpu_cores + " cores" : "")],
+      ["Total Memory", mc.fmtBytes(n.mem_total_bytes)],
+      ["Total Disk", n.disk_total_gb ? n.disk_total_gb.toFixed(1) + " GB" : "--"],
+      ["Uptime", n.uptime],
+      ["Last Boot", mc.fmtBoot(inv.boot_at)],
+      ["Systemd Units", n.failed_units === null ? "N/A" : (n.failed_units === 0 ? "All Healthy" : n.failed_units + " Failed")],
+      ["Anomaly", n.ml_anomaly && n.ml_anomaly.flagged ? (n.ml_anomaly.summary || "Flagged") : "Normal"]
+    ];
+    document.getElementById("m-inv-kv").innerHTML = kv.map(([k, v]) =>
+      '<div class="m-kv"><span class="m-kv-k">' + esc(k) + '</span><span class="m-kv-v">' + esc(v) + "</span></div>"
+    ).join("");
+  }
+
+  function renderNetwork(state, onInspectNode) {
+    if (!state.latestStatus) return;
+    const mc = window.ModoMiniChart;
+    const esc = mc.esc;
+    const nodes = state.latestStatus.nodes || [];
+    const samples = state.historySamples || [];
+
+    const statsBy = {};
+    for (const n of nodes) if (!n.hub) statsBy[n.name] = rttStats(samples, n.name);
+
+    document.getElementById("m-reg-cards").innerHTML = REGIONS.map((reg) => {
+      const sub = nodes.filter((n) => n.group === reg.key);
+      const sts = sub.map((n) => statsBy[n.name]).filter(Boolean);
+      const avg = sts.length ? Math.round(sts.reduce((a, x) => a + x.avg, 0) / sts.length) : null;
+      const jit = sts.length ? Math.round(sts.reduce((a, x) => a + x.jitter, 0) / sts.length) : null;
+      const tcp = sub.reduce((a, n) => a + (n.tcp_conns || 0), 0);
+      return (
+        '<div class="m-tile"><div class="m-tile-k">' + reg.key + " · " + sub.length + ' NODES</div>' +
+        '<div class="m-tile-v c-cel">' + (avg !== null ? avg + " ms" : "HUB") + "</div>" +
+        '<div class="m-tile-s">' + (jit !== null ? "Jitter ±" + jit + "ms · " : "") + "TCP " + tcp + "</div></div>"
+      );
+    }).join("");
+
+    const rows = nodes.filter((n) => !n.hub).map((n) => ({ n, st: statsBy[n.name] }))
+      .sort((a, b) => (b.st ? b.st.jitter : -1) - (a.st ? a.st.jitter : -1));
+    const maxS = Math.max(250, ...rows.map((r) => (r.st ? r.st.max : 0)));
+    const jitWrap = document.getElementById("m-jit-list");
+    jitWrap.innerHTML = rows.map(({ n, st }) => {
+      if (!st) return "";
+      const pMin = Math.min(100, (st.min / maxS) * 100);
+      const pAvg = Math.min(100, (st.avg / maxS) * 100);
+      const pP95 = Math.min(100, (st.p95 / maxS) * 100);
+      const pMax = Math.min(100, (st.max / maxS) * 100);
+      const cls = st.jitter >= 40 ? " bad" : (st.jitter >= 15 ? " warn" : "");
+      return (
+        '<div class="m-jit-item" data-node="' + esc(n.name) + '">' +
+          '<div class="m-jit-top"><span style="font-size:14px;font-weight:600">' + esc(n.name) + ' <span style="font-size:11px;color:var(--muted);font-weight:400">' + esc(n.group) + "</span></span>" +
+          '<span class="m-jit-badge' + cls + '">±' + Math.round(st.jitter) + " ms</span></div>" +
+          '<div class="m-jit-bar"><div class="m-jit-wh" style="left:' + pMin.toFixed(1) + "%;width:" + Math.max(0.5, pMax - pMin).toFixed(1) + '%"></div>' +
+          '<div class="m-jit-co' + cls + '" style="left:' + pMin.toFixed(1) + "%;width:" + Math.max(1, pP95 - pMin).toFixed(1) + '%"></div>' +
+          '<div class="m-jit-avg" style="left:' + pAvg.toFixed(1) + '%"></div><div class="m-jit-p95" style="left:' + pP95.toFixed(1) + '%"></div></div>' +
+          '<div class="m-jit-foot"><span>Min ' + Math.round(st.min) + "ms</span><span>Avg " + Math.round(st.avg) + "ms · P95 " + Math.round(st.p95) + "ms</span><span>Max " + Math.round(st.max) + "ms</span></div>" +
+        "</div>"
+      );
+    }).join("");
+    jitWrap.querySelectorAll(".m-jit-item").forEach((el) => {
+      el.addEventListener("click", () => onInspectNode(el.dataset.node));
+    });
+
+    const fmtTipX = state.activeRange === "7d"
+      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + mc.fmtClock(ts); }
+      : mc.fmtClock;
+
+    const rxPts = [], txPts = [], tcpPts = [], errPts = [];
+    for (const s of samples) {
+      let rx = 0, tx = 0, tcp = 0, err = 0, ht = false, he = false;
+      for (const b of Object.values(s.nodes || {})) {
+        rx += b.rx || 0; tx += b.tx || 0;
+        if (b.tcp !== null && b.tcp !== undefined) { tcp += b.tcp; ht = true; }
+        if (b.err !== null && b.err !== undefined) { err += b.err; he = true; }
+      }
+      rxPts.push({ ts: s.ts, v: rx }); txPts.push({ ts: s.ts, v: tx });
+      if (ht) tcpPts.push({ ts: s.ts, v: tcp });
+      if (he) errPts.push({ ts: s.ts, v: err });
+    }
+    const sumRx = nodes.reduce((a, n) => a + (n.rx_bps || 0), 0);
+    const sumTx = nodes.reduce((a, n) => a + (n.tx_bps || 0), 0);
+    document.getElementById("m-bw-sub").textContent = "↓ " + mc.fmtRate(sumRx) + " · ↑ " + mc.fmtRate(sumTx);
+    mc.drawMultiLine(document.getElementById("m-bw-svg"), [
+      { label: "RX", color: "#5db8a8", fill: true, points: rxPts },
+      { label: "TX", color: "#eebf70", width: 1.4, points: txPts }
+    ], { fmtY: (v) => mc.fmtRate(v), fmtTipX });
+
+    const curTcp = nodes.reduce((a, n) => a + (n.tcp_conns || 0), 0);
+    const curErr = nodes.reduce((a, n) => a + (n.net_err_sec || 0), 0);
+    document.getElementById("m-tcp-sub").textContent = "TCP " + curTcp + " · ERR " + curErr.toFixed(2) + "/s";
+    if (state.tcpMode === "err") {
+      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "ERR", color: "#df6547", fill: true, points: errPts }], { fmtY: (v) => v.toFixed(2), fmtTipX });
+    } else {
+      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }], { fmtY: (v) => Math.round(v), fmtTipX });
+    }
+  }
+
+  function renderSla(state, data) {
+    if (!data) return;
+    const mc = window.ModoMiniChart;
+    const esc = mc.esc;
+    const nodes = (state.latestStatus && state.latestStatus.nodes) || [];
+    const sel = document.getElementById("m-sla-sel");
+    if (sel && sel.options.length !== nodes.length + 1) {
+      sel.innerHTML = '<option value="ALL">ALL NODES (' + nodes.length + ")</option>" +
+        nodes.map((n) => '<option value="' + esc(n.name) + '">' + esc(n.name + " · " + n.city) + "</option>").join("");
+    }
+    if (sel) sel.value = state.slaNode;
+
+    const names = nodes.length ? nodes.map((n) => n.name) : Object.keys(data.sla || {}).sort();
+    const slaMap = data.sla || {};
+    const a30 = names.map((nm) => slaMap[nm] && slaMap[nm].sla_30d).filter((v) => v !== null && v !== undefined);
+    const a90 = names.map((nm) => slaMap[nm] && slaMap[nm].sla_90d).filter((v) => v !== null && v !== undefined);
+    const avg30 = a30.length ? (a30.reduce((a, b) => a + b, 0) / a30.length).toFixed(2) + "%" : "--";
+    const avg90 = a90.length ? (a90.reduce((a, b) => a + b, 0) / a90.length).toFixed(2) + "%" : "--";
+
+    document.getElementById("m-sla-hero").innerHTML =
+      '<div class="hero-kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
+        '<div class="hero-kpi"><div class="hero-kpi-k">Fleet 30D SLA</div><div class="hero-kpi-v c-cel">' + avg30 + "</div></div>" +
+        '<div class="hero-kpi"><div class="hero-kpi-k">Fleet 90D SLA</div><div class="hero-kpi-v c-cel">' + avg90 + "</div></div>" +
+      "</div>";
+
+    const colorMap = {};
+    for (const n of nodes) colorMap[n.name] = n.color;
+    const target = state.slaNode === "ALL" ? names : [state.slaNode];
+    const key = state.slaMetric === "disk" ? "dsk" : state.slaMetric;
+    const isPct = state.slaMetric !== "rtt";
+    const lines = target.map((nm) => ({
+      label: nm,
+      color: colorMap[nm] || "#5db8a8",
+      width: target.length === 1 ? 1.8 : 1.15,
+      fill: target.length === 1,
+      points: (data.series || []).map((b) => ({ ts: b.ts, v: b.nodes && b.nodes[nm] ? b.nodes[nm][key] : null }))
+    }));
+    if (target.length === 1 && state.slaMetric === "rtt") {
+      lines.push({
+        label: data.peak_label || "P95",
+        color: "#eebf70",
+        width: 1.25,
+        dash: "4 3",
+        points: (data.series || []).map((b) => ({ ts: b.ts, v: b.nodes && b.nodes[target[0]] ? b.nodes[target[0]].rtt_peak : null }))
+      });
+    }
+    document.getElementById("m-long-sub").textContent = (state.slaNode === "ALL" ? target.length + " Nodes" : state.slaNode) + " · " + state.slaMetric.toUpperCase() + " · " + state.slaRange.toUpperCase();
+    mc.drawMultiLine(document.getElementById("m-long-svg"), lines, {
+      fixedMax: isPct ? 100 : null,
+      fmtY: (v) => isPct ? Math.round(v) + "%" : Math.round(v) + "ms",
+      fmtX: (ts) => { const d = new Date(ts); return (d.getUTCMonth() + 1) + "/" + d.getUTCDate(); },
+      fmtTipX: (ts) => new Date(ts).toISOString().slice(0, 10)
+    });
+
+    // Crisp 30-day big availability blocks
+    const axis30 = (data.days_axis || []).slice(-30);
+    const list = document.getElementById("m-sla-list");
+    const tip = document.getElementById("m-sla-tip");
+    list.innerHTML = names.map((nm) => {
+      const info = slaMap[nm] || { sla_90d: null, days: {} };
+      const pct = info.sla_90d;
+      const pctCls = pct === null ? "" : (pct >= 99.5 ? "c-cel" : (pct >= 95 ? "c-bra" : "c-ver"));
+      const cells = axis30.map((d) => {
+        const c = info.days[d];
+        const cls = !c ? "" : (c.r * 100 >= 99.5 ? " ok" : (c.r * 100 >= 95 ? " warn" : " bad"));
+        return '<div class="m-sla-c' + cls + '" data-n="' + esc(nm) + '" data-d="' + d + '"></div>';
+      }).join("");
+      return (
+        '<div class="m-sla-item"><div class="m-sla-top"><span style="font-size:13.5px;font-weight:600">' + esc(nm) + '</span>' +
+        '<span class="' + pctCls + '" style="font-size:13px;font-weight:600">90D ' + (pct !== null ? pct.toFixed(2) + "%" : "--") + "</span></div>" +
+        '<div class="m-sla-cells">' + cells + "</div></div>"
+      );
+    }).join("");
+    list.onclick = (e) => {
+      const cell = e.target && e.target.closest ? e.target.closest(".m-sla-c") : null;
+      if (!cell || !tip) return;
+      const nm = cell.dataset.n, d = cell.dataset.d;
+      const c = slaMap[nm] && slaMap[nm].days[d];
+      tip.textContent = !c
+        ? d + " · " + nm + " · No data"
+        : d + " · " + nm + " · UP " + (c.r * 100).toFixed(2) + "%" +
+          (c.rtt !== null ? " · RTT " + Math.round(c.rtt) + "ms" : "") +
+          (c.cpu !== null ? " · CPU " + c.cpu.toFixed(1) + "%" : "") +
+          (c.dsk !== null ? " · DSK " + c.dsk.toFixed(1) + "%" : "");
+    };
+  }
+
+  window.ModoMobileViews = { renderNodes, renderNetwork, renderSla };
+})();

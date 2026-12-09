@@ -214,8 +214,8 @@
   function measureSize() {
     const canvas = mapState.svg && mapState.svg.parentElement;
     if (!canvas || canvas.clientWidth === 0 || canvas.clientHeight === 0) return null;
-    const W = Math.max(320, Math.floor(canvas.clientWidth));
-    const H = Math.max(220, Math.floor(canvas.clientHeight));
+    const W = Math.max(280, Math.floor(canvas.clientWidth));
+    const H = Math.max(150, Math.floor(canvas.clientHeight));
     return { W, H };
   }
 

@@ -32,10 +32,21 @@ const BOT_UA_RE =
 const PROBE_UA_RE =
   /(curl\/|wget|python-requests|python-urllib|aiohttp|httpx|scrapy|pycurl|go-http-client|apache-httpclient|okhttp|axios|node-fetch|undici|libwww-perl)/i;
 
+const MOBILE_UA_RE =
+  /(android.*mobile|iphone|ipod|blackberry|iemobile|opera mini|mobile safari|harmonyos|windows phone)/i;
+
 export function isBotOrProbe(request: Request): boolean {
   const ua = request.headers.get("user-agent") ?? "";
   if (ua.trim().length === 0) return true;
   return BOT_UA_RE.test(ua) || PROBE_UA_RE.test(ua);
+}
+
+export function isMobileRequest(request: Request): boolean {
+  const view = (new URL(request.url).searchParams.get("view") || "").trim().toLowerCase();
+  if (view === "mobile") return true;
+  if (view === "desktop") return false;
+  if ((request.headers.get("sec-ch-ua-mobile") || "").trim() === "?1") return true;
+  return MOBILE_UA_RE.test(request.headers.get("user-agent") ?? "");
 }
 
 export function generateCspNonce(): string {

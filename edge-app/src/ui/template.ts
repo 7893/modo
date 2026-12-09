@@ -1,7 +1,6 @@
 import baseCss from "./styles/base.css";
 import liveCss from "./styles/live.css";
 import screensCss from "./styles/screens.css";
-import mobileCss from "./styles/mobile.css";
 import { WORLD_LANDMASSES } from "./shared/map-data.ts";
 import miniChartClientJs from "./shared/mini-chart.client.js";
 import overviewMapClientJs from "./screens/overview-map.client.js";
@@ -25,7 +24,7 @@ export function renderDashboardHtml(nonce: string): string {
   <meta name="googlebot" content="noindex, nofollow">
   <meta name="bingbot" content="noindex, nofollow">
   <title>MODO · Node Status</title>
-  <style>${baseCss}\n${liveCss}\n${screensCss}\n${mobileCss}</style>
+  <style>${baseCss}\n${liveCss}\n${screensCss}</style>
 </head>
 <body>
   <header class="masthead">

@@ -23,7 +23,11 @@
   }
 
   function fmtRate(bps) {
-    return window.ModoChart ? window.ModoChart.compactRate(bps || 0) : Math.round(bps || 0) + "B";
+    const u = ["B", "K", "M", "G"];
+    let v = Math.max(0, bps || 0);
+    let i = 0;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + u[i];
   }
 
   function fmtClock(ts) {
