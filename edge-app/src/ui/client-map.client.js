@@ -236,6 +236,8 @@
 
     if (typeof ResizeObserver !== "undefined" && svg.parentElement) {
       new ResizeObserver(() => {
+        const canvas = svg.parentElement;
+        if (!canvas || canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
         const next = measureSize();
         if (next.W === mapState.width && next.H === mapState.height) return;
         mapState.width = next.W;

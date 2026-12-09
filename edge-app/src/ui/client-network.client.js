@@ -78,11 +78,14 @@
       txPts.push({ ts: s.ts, v: tx });
     }
     document.getElementById("net-bw-meta").innerHTML =
-      '<span class="c-cel">↓ RX ' + esc(fmtRate(sumRx)) + '</span> · <span class="c-bra">↑ TX ' + esc(fmtRate(sumTx)) + "</span> · " + state.activeRange.toUpperCase();
+      '<span class="c-cel">↓ RX ' + esc(fmtRate(sumRx)) + '</span> · <span class="c-bra">↑ TX ' + esc(fmtRate(sumTx)) + "</span>";
+    const fmtTipX = state.activeRange === "7d"
+      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+      : null;
     window.ModoMiniChart.drawMultiLine(document.getElementById("net-bw-svg"), [
-      { color: "#5db8a8", fill: true, points: rxPts },
-      { color: "#eebf70", width: 1.4, points: txPts }
-    ], { fmtY: (v) => fmtRate(v) });
+      { label: "RX", color: "#5db8a8", fill: true, points: rxPts },
+      { label: "TX", color: "#eebf70", width: 1.4, points: txPts }
+    ], { fmtY: (v) => fmtRate(v), fmtTipX });
 
     // Right bottom: Per-node interface & connection table
     const byTraffic = nodes.slice().sort((a, b) => (b.rx_bps + b.tx_bps) - (a.rx_bps + a.tx_bps));

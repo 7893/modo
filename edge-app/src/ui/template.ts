@@ -92,6 +92,13 @@ export function renderDashboardHtml(nonce: string): string {
             <span class="fc-pill" id="fc-pill">BASELINE +6H</span>
           </div>
           <div class="chart-controls">
+            <div class="filter-tabs" role="tablist" aria-label="Region filter">
+              <button class="ftab active" data-filter="all" type="button">ALL</button>
+              <button class="ftab" data-filter="CN" type="button">CN</button>
+              <button class="ftab" data-filter="SG" type="button">SG</button>
+              <button class="ftab" data-filter="JP" type="button">JP</button>
+              <button class="ftab" data-filter="US" type="button">US</button>
+            </div>
             <div class="metric-switch" role="tablist" aria-label="Time range">
               <button class="rbtn active" data-range="24h" type="button">24H</button>
               <button class="rbtn" data-range="7d" type="button">7D</button>
@@ -119,7 +126,13 @@ export function renderDashboardHtml(nonce: string): string {
     <section class="screen-view" id="screen-nodes" aria-label="Host diagnostics">
       <aside class="node-rail" id="node-rail"></aside>
       <div class="node-detail">
-        <div class="host-banner" id="host-banner"></div>
+        <div class="nodes-head-bar">
+          <div class="host-banner" id="host-banner"></div>
+          <div class="metric-switch" role="tablist" aria-label="Diagnostics time range">
+            <button class="rbtn active" data-range="24h" type="button">24H</button>
+            <button class="rbtn" data-range="7d" type="button">7D</button>
+          </div>
+        </div>
         <div class="diag-grid">
           <article class="diag-card">
             <div class="card-head"><span class="card-title">CPU &amp; LOAD</span><span class="card-meta" id="diag-cpu-meta">--</span></div>
@@ -151,7 +164,16 @@ export function renderDashboardHtml(nonce: string): string {
         </article>
         <div class="net-right">
           <article class="diag-card">
-            <div class="card-head"><span class="card-title">FLEET RX vs TX BANDWIDTH</span><span class="card-meta" id="net-bw-meta">--</span></div>
+            <div class="card-head">
+              <span class="card-title">FLEET RX vs TX BANDWIDTH</span>
+              <div class="card-head-right">
+                <span class="card-meta" id="net-bw-meta">--</span>
+                <div class="metric-switch" role="tablist" aria-label="Bandwidth time range">
+                  <button class="rbtn active" data-range="24h" type="button">24H</button>
+                  <button class="rbtn" data-range="7d" type="button">7D</button>
+                </div>
+              </div>
+            </div>
             <div class="card-body"><svg id="net-bw-svg"></svg></div>
           </article>
           <article class="diag-card">

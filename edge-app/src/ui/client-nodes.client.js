@@ -1,4 +1,4 @@
-/* MODO Screen 3 (NODES) Deep Host Diagnostics & Reusable Mini SVG Chart Helper */
+/* MODO Screen 3 (NODES) Deep Host Diagnostics & Reusable Interactive SVG Chart */
 (function () {
   const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -31,13 +31,36 @@
     return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
   }
 
+  function fmtBoot(iso) {
+    if (!iso) return "--";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16);
+    const pad = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+
+  function ensureHoverBox(parent) {
+    let box = parent.querySelector(".mini-hover-box");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "mini-hover-box";
+      parent.appendChild(box);
+    }
+    box.classList.remove("show");
+    return box;
+  }
+
   function drawMultiLine(svg, seriesList, opts) {
-    if (!svg) return;
-    const rect = svg.parentElement.getBoundingClientRect();
+    if (!svg || !svg.parentElement) return;
+    const parent = svg.parentElement;
+    const hoverBox = ensureHoverBox(parent);
+    const rect = parent.getBoundingClientRect();
     const W = Math.max(240, Math.round(rect.width || 420));
     const H = Math.max(110, Math.round(rect.height || 170));
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.innerHTML = "";
+    svg.onmousemove = null;
+    svg.onmouseleave = null;
 
     const pad = { l: 42, r: 10, t: 10, b: 20 };
     const cw = W - pad.l - pad.r;
@@ -58,9 +81,7 @@
     const maxTs = Math.max(...allPts.map((p) => p.ts));
     const spanTs = Math.max(1, maxTs - minTs);
     let maxVal = opts.fixedMax || Math.max(...allPts.map((p) => p.v));
-    if (!opts.fixedMax) {
-      maxVal = maxVal <= 0 ? 1 : maxVal * 1.15;
-    }
+    if (!opts.fixedMax) maxVal = maxVal <= 0 ? 1 : maxVal * 1.15;
 
     const xOf = (ts) => pad.l + ((ts - minTs) / spanTs) * cw;
     const yOf = (v) => pad.t + ch - (Math.max(0, Math.min(maxVal, v)) / maxVal) * ch;
@@ -69,18 +90,21 @@
       const val = (maxVal * i) / 3;
       const y = yOf(val);
       svgEl("line", { x1: pad.l, y1: y.toFixed(1), x2: W - pad.r, y2: y.toFixed(1), stroke: "rgba(242,237,226,0.08)", "stroke-width": 0.7 }, svg);
-      const lbl = opts.fmtY ? opts.fmtY(val) : Math.round(val);
-      svgEl("text", { x: pad.l - 5, y: (y + 3).toFixed(1), "text-anchor": "end", fill: "#768a86", "font-family": "var(--mono)", "font-size": 9.5 }, svg).textContent = lbl;
+      svgEl("text", { x: pad.l - 5, y: (y + 3).toFixed(1), "text-anchor": "end", fill: "#768a86", "font-family": "var(--mono)", "font-size": 9.5 }, svg).textContent = opts.fmtY ? opts.fmtY(val) : Math.round(val);
     }
 
     const tickCount = Math.min(5, Math.max(2, Math.floor(cw / 95)));
     for (let i = 0; i < tickCount; i++) {
       const ts = minTs + (spanTs * i) / (tickCount - 1);
       const x = xOf(ts);
-      const txt = opts.fmtX ? opts.fmtX(ts) : fmtClock(ts);
-      svgEl("text", { x: x.toFixed(1), y: H - 5, "text-anchor": i === 0 ? "start" : (i === tickCount - 1 ? "end" : "middle"), fill: "#768a86", "font-family": "var(--mono)", "font-size": 9.5 }, svg).textContent = txt;
+      svgEl("text", {
+        x: x.toFixed(1), y: H - 5,
+        "text-anchor": i === 0 ? "start" : (i === tickCount - 1 ? "end" : "middle"),
+        fill: "#768a86", "font-family": "var(--mono)", "font-size": 9.5
+      }, svg).textContent = opts.fmtX ? opts.fmtX(ts) : fmtClock(ts);
     }
 
+    const rendered = [];
     for (const s of seriesList) {
       const pts = s.points.filter((p) => p.v !== null && p.v !== undefined && Number.isFinite(p.v));
       if (pts.length === 0) continue;
@@ -98,7 +122,67 @@
         if (s.dash) attrs["stroke-dasharray"] = s.dash;
         svgEl("path", attrs, svg);
       }
+      const dot = svgEl("circle", { r: 2.8, fill: s.color, stroke: "#0c1517", "stroke-width": 1, visibility: "hidden", "pointer-events": "none" }, svg);
+      rendered.push({ label: s.label || "", color: s.color, pts, dot });
     }
+
+    const guide = svgEl("line", {
+      x1: pad.l, y1: pad.t, x2: pad.l, y2: pad.t + ch,
+      stroke: "rgba(238,191,112,0.5)", "stroke-width": 0.85, "stroke-dasharray": "2 2",
+      visibility: "hidden", "pointer-events": "none"
+    }, svg);
+
+    const fmtVal = opts.fmtHover || opts.fmtY || ((v) => v.toFixed(1));
+    const fmtTipTs = opts.fmtTipX || opts.fmtX || fmtClock;
+
+    svg.onmousemove = (e) => {
+      const box = svg.getBoundingClientRect();
+      const relX = ((e.clientX - box.left) / Math.max(1, box.width)) * W;
+      if (relX < pad.l || relX > W - pad.r) {
+        guide.setAttribute("visibility", "hidden");
+        hoverBox.classList.remove("show");
+        for (const r of rendered) r.dot.setAttribute("visibility", "hidden");
+        return;
+      }
+      const targetTs = minTs + ((relX - pad.l) / cw) * spanTs;
+      let snapTs = targetTs;
+      let bestDist = Infinity;
+      const hits = [];
+      for (const r of rendered) {
+        let best = null, bd = Infinity;
+        for (const p of r.pts) {
+          const d = Math.abs(p.ts - targetTs);
+          if (d < bd) { bd = d; best = p; }
+        }
+        if (best && bd <= spanTs * 0.15) {
+          if (bd < bestDist) { bestDist = bd; snapTs = best.ts; }
+          r.dot.setAttribute("cx", xOf(best.ts).toFixed(1));
+          r.dot.setAttribute("cy", yOf(best.v).toFixed(1));
+          r.dot.setAttribute("visibility", "visible");
+          hits.push({ label: r.label, v: best.v });
+        } else {
+          r.dot.setAttribute("visibility", "hidden");
+        }
+      }
+      const gx = xOf(snapTs);
+      guide.setAttribute("x1", gx.toFixed(1));
+      guide.setAttribute("x2", gx.toFixed(1));
+      guide.setAttribute("visibility", "visible");
+      if (hits.length > 0) {
+        const shown = hits.slice(0, 4).map((h) => (h.label ? h.label + " " : "") + fmtVal(h.v));
+        if (hits.length > 4) shown.push("+" + (hits.length - 4));
+        hoverBox.textContent = fmtTipTs(snapTs) + " · " + shown.join(" · ");
+        hoverBox.classList.add("show");
+      } else {
+        hoverBox.classList.remove("show");
+      }
+    };
+
+    svg.onmouseleave = () => {
+      guide.setAttribute("visibility", "hidden");
+      hoverBox.classList.remove("show");
+      for (const r of rendered) r.dot.setAttribute("visibility", "hidden");
+    };
   }
 
   function shortArch(arch) {
@@ -161,8 +245,7 @@
           ? '<span class="warn">FAILED UNITS ' + node.failed_units + "</span>"
           : '<span class="ok">UNITS OK</span>');
     const anomHtml = (node.ml_anomaly && node.ml_anomaly.flagged)
-      ? '<span class="warn">ANOMALY: ' + esc(node.ml_anomaly.summary || "DRIFT") + "</span>"
-      : "";
+      ? '<span class="warn">ANOMALY: ' + esc(node.ml_anomaly.summary || "DRIFT") + "</span>" : "";
 
     banner.innerHTML =
       '<div class="host-id"><span class="host-title">' + esc(node.name) + " · " + esc(node.city) + "</span>" +
@@ -173,13 +256,16 @@
         "<span>RAM <b>" + esc(fmtBytes(node.mem_total_bytes)) + "</b></span>" +
         "<span>DISK <b>" + (node.disk_total_gb ? node.disk_total_gb.toFixed(1) + " GB" : "--") + "</b></span>" +
         "<span>UP <b>" + esc(node.uptime) + "</b></span>" +
+        "<span>BOOT <b>" + esc(fmtBoot(inv.boot_at)) + "</b></span>" +
         unitHtml + anomHtml +
       "</div>";
 
     const samples = state.historySamples || [];
     const ptsOf = (fn) => samples.map((s) => ({ ts: s.ts, v: s.nodes && s.nodes[node.name] ? fn(s.nodes[node.name]) : null }));
+    const fmtTipX = state.activeRange === "7d"
+      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + fmtClock(ts); }
+      : fmtClock;
 
-    // 1. CPU & Load
     document.getElementById("diag-cpu-meta").innerHTML =
       'CPU <b class="c-cel">' + (node.cpu_num !== null ? node.cpu_num.toFixed(1) + "%" : "--") + "</b>" +
       ' · IOW <b class="c-bra">' + (node.cpu_iowait !== null ? node.cpu_iowait.toFixed(1) + "%" : "--") + "</b>" +
@@ -188,18 +274,16 @@
       (node.load5 !== null ? node.load5.toFixed(2) : "--") + "/" +
       (node.load15 !== null ? node.load15.toFixed(2) : "--") + "</b> (" + normLoad + ")";
     drawMultiLine(document.getElementById("diag-cpu-svg"), [
-      { color: "#5db8a8", fill: true, points: ptsOf((b) => b.cpu) },
-      { color: "#eebf70", width: 1.2, points: ptsOf((b) => b.iow) },
-      { color: "#df6547", width: 1.2, points: ptsOf((b) => b.stl) }
-    ], { fixedMax: 100, fmtY: (v) => Math.round(v) + "%" });
+      { label: "CPU", color: "#5db8a8", fill: true, points: ptsOf((b) => b.cpu) },
+      { label: "IOW", color: "#eebf70", width: 1.2, points: ptsOf((b) => b.iow) },
+      { label: "STL", color: "#df6547", width: 1.2, points: ptsOf((b) => b.stl) }
+    ], { fixedMax: 100, fmtY: (v) => Math.round(v) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
 
-    // 2. Memory & Swap (+6h MEM forecast)
     const memUsed = (node.mem_total_bytes && node.mem_avail_bytes !== null) ? fmtBytes(node.mem_total_bytes - node.mem_avail_bytes) : "--";
     const mf = (node.metric_forecasts && node.metric_forecasts.mem) || null;
     const memFcPts = [];
     if (mf && Array.isArray(mf.horizon) && mf.horizon.length > 0 && samples.length > 0) {
-      const lastTs = samples[samples.length - 1].ts;
-      memFcPts.push({ ts: lastTs, v: node.mem_num });
+      memFcPts.push({ ts: samples[samples.length - 1].ts, v: node.mem_num });
       for (const h of mf.horizon) memFcPts.push({ ts: h.ts, v: h.v });
     }
     document.getElementById("diag-mem-meta").innerHTML =
@@ -207,31 +291,29 @@
       ' · SWAP <b class="c-bra">' + (node.swap_pct !== null ? node.swap_pct.toFixed(1) + "%" : "N/A") + "</b>" +
       (mf && mf.predicted !== null ? ' · +6H <b class="c-bra">' + mf.predicted.toFixed(1) + "%</b>" : "");
     drawMultiLine(document.getElementById("diag-mem-svg"), [
-      { color: "#4da884", fill: true, points: ptsOf((b) => b.mem) },
-      { color: "#eebf70", width: 1.2, points: ptsOf((b) => b.swp) },
-      { color: "#eebf70", width: 1.3, dash: "4 3", points: memFcPts }
-    ], { fixedMax: 100, fmtY: (v) => Math.round(v) + "%" });
+      { label: "MEM", color: "#4da884", fill: true, points: ptsOf((b) => b.mem) },
+      { label: "SWP", color: "#eebf70", width: 1.2, points: ptsOf((b) => b.swp) },
+      { label: "EST", color: "#eebf70", width: 1.3, dash: "4 3", points: memFcPts }
+    ], { fixedMax: 100, fmtY: (v) => Math.round(v) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
 
-    // 3. Disk Capacity & I/O
     document.getElementById("diag-disk-meta").innerHTML =
       "ROOT <b>" + (node.disk_num !== null ? node.disk_num.toFixed(1) + "%" : "--") + "</b>" +
       (node.disk_used_gb !== null && node.disk_total_gb !== null ? " (" + node.disk_used_gb.toFixed(1) + "/" + node.disk_total_gb.toFixed(1) + " GB)" : "") +
       ' · R <b class="c-cel">' + esc(fmtRate(node.disk_read_bps)) + '</b> · W <b class="c-bra">' + esc(fmtRate(node.disk_write_bps)) + "</b>";
     drawMultiLine(document.getElementById("diag-disk-svg"), [
-      { color: "#5db8a8", fill: true, points: ptsOf((b) => b.dr) },
-      { color: "#eebf70", width: 1.3, points: ptsOf((b) => b.dw) }
-    ], { fmtY: (v) => fmtRate(v) });
+      { label: "R", color: "#5db8a8", fill: true, points: ptsOf((b) => b.dr) },
+      { label: "W", color: "#eebf70", width: 1.3, points: ptsOf((b) => b.dw) }
+    ], { fmtY: (v) => fmtRate(v), fmtTipX });
 
-    // 4. Network, TCP & RTT
     document.getElementById("diag-net-meta").innerHTML =
       'RX <b class="c-cel">' + esc(fmtRate(node.rx_bps)) + '</b> · TX <b class="c-bra">' + esc(fmtRate(node.tx_bps)) + "</b>" +
       " · TCP <b>" + (node.tcp_conns !== null ? node.tcp_conns : "--") + "</b>" +
       ' · ERR <b class="' + ((node.net_err_sec || 0) > 0 ? "c-ver" : "") + '">' + (node.net_err_sec !== null ? node.net_err_sec.toFixed(2) + "/s" : "--") + "</b>" +
       " · RTT <b>" + (node.hub ? "HUB" : (node.rtt_ms !== null ? Math.round(node.rtt_ms) + "ms" : "--")) + "</b>";
     drawMultiLine(document.getElementById("diag-net-svg"), [
-      { color: "#5db8a8", fill: true, points: ptsOf((b) => b.rx) },
-      { color: "#eebf70", width: 1.3, points: ptsOf((b) => b.tx) }
-    ], { fmtY: (v) => fmtRate(v) });
+      { label: "RX", color: "#5db8a8", fill: true, points: ptsOf((b) => b.rx) },
+      { label: "TX", color: "#eebf70", width: 1.3, points: ptsOf((b) => b.tx) }
+    ], { fmtY: (v) => fmtRate(v), fmtTipX });
   }
 
   window.ModoMiniChart = { drawMultiLine, fmtRate, fmtBytes, esc };

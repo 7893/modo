@@ -120,6 +120,7 @@
     const key = histState.metric === "disk" ? "dsk" : histState.metric;
     const isPct = histState.metric !== "rtt";
 
+    const peakLabel = data.peak_label || "P95";
     const lines = [];
     for (const nm of targetNames) {
       const pts = seriesBuckets.map((b) => ({
@@ -127,6 +128,7 @@
         v: b.nodes && b.nodes[nm] ? b.nodes[nm][key] : null
       }));
       lines.push({
+        label: nm,
         color: colorMap[nm] || "#5db8a8",
         width: targetNames.length === 1 ? 1.8 : 1.1,
         fill: targetNames.length === 1,
@@ -134,10 +136,11 @@
       });
       if (targetNames.length === 1 && histState.metric === "rtt") {
         lines.push({
+          label: peakLabel,
           color: "#eebf70",
           width: 1.2,
           dash: "4 3",
-          points: seriesBuckets.map((b) => ({ ts: b.ts, v: b.nodes && b.nodes[nm] ? b.nodes[nm].rtt_p95 : null }))
+          points: seriesBuckets.map((b) => ({ ts: b.ts, v: b.nodes && b.nodes[nm] ? b.nodes[nm].rtt_peak : null }))
         });
       }
     }
@@ -146,13 +149,15 @@
       const label = histState.node === "ALL" ? targetNames.length + " Nodes" : histState.node;
       meta.innerHTML =
         esc(label) + " · <b>" + histState.metric.toUpperCase() + "</b> · " + histState.range.toUpperCase() +
-        (targetNames.length === 1 && histState.metric === "rtt" ? ' · <span class="c-bra">dashed = P95</span>' : "");
+        (targetNames.length === 1 && histState.metric === "rtt" ? ' · <span class="c-bra">dashed = ' + esc(peakLabel) + "</span>" : "");
     }
 
     window.ModoMiniChart.drawMultiLine(svg, lines, {
       fixedMax: isPct ? 100 : null,
       fmtY: (v) => isPct ? Math.round(v) + "%" : Math.round(v) + "ms",
-      fmtX: fmtDateShort
+      fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
+      fmtX: fmtDateShort,
+      fmtTipX: (ts) => new Date(ts).toISOString().slice(0, 10)
     });
   }
 

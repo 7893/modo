@@ -327,7 +327,7 @@
         const sel = (state.latestStatus.nodes || []).find((n) => n.name === state.selectedNode);
         if (sel && sel.group !== state.activeRegion) state.selectedNode = null;
       }
-      document.querySelectorAll(".ftab").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".ftab").forEach((b) => b.classList.toggle("active", b.dataset.filter === state.activeRegion));
       updateFilterButtons();
       renderActiveScreen();
     });
@@ -345,7 +345,7 @@
     btn.addEventListener("click", () => {
       if (state.activeRange === btn.dataset.range) return;
       state.activeRange = btn.dataset.range;
-      document.querySelectorAll(".rbtn:not(.hrbtn)").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".rbtn:not(.hrbtn)").forEach((b) => b.classList.toggle("active", b.dataset.range === state.activeRange));
       fetchAll(true);
     });
   });

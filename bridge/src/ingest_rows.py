@@ -40,15 +40,15 @@ INSERT INTO node_inventory (
 ) VALUES (
     %(node_name)s, %(os_name)s, %(kernel)s, %(arch)s, %(cpu_cores)s,
     %(mem_total_bytes)s, %(disk_total_gb)s, %(boot_at)s, UTC_TIMESTAMP()
-)
+) AS nr
 ON DUPLICATE KEY UPDATE
-    os_name = VALUES(os_name),
-    kernel = VALUES(kernel),
-    arch = VALUES(arch),
-    cpu_cores = VALUES(cpu_cores),
-    mem_total_bytes = VALUES(mem_total_bytes),
-    disk_total_gb = VALUES(disk_total_gb),
-    boot_at = VALUES(boot_at),
+    os_name = nr.os_name,
+    kernel = nr.kernel,
+    arch = nr.arch,
+    cpu_cores = nr.cpu_cores,
+    mem_total_bytes = nr.mem_total_bytes,
+    disk_total_gb = nr.disk_total_gb,
+    boot_at = nr.boot_at,
     updated_at = UTC_TIMESTAMP()
 """
 
