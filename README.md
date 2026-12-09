@@ -3,61 +3,87 @@
 [![CI](https://github.com/7893/modo/actions/workflows/ci.yml/badge.svg)](https://github.com/7893/modo/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg?style=flat-square)](LICENSE)
 
-MODO is a multi-cloud server monitor built around unified push collection
-(**Fluent Bit → Vector**), a minimal intranet MySQL bridge, **Oracle MySQL HeatWave**, and
-a read-only **Cloudflare Worker + Hyperdrive** status dashboard with 6-hour latency forecasting.
+MODO is a lightweight, multi-region server monitoring platform built on unified push collection (**Fluent Bit → Vector**), a private intranet MySQL bridge, **Oracle MySQL HeatWave**, and a strictly read-only **Cloudflare Worker + Hyperdrive** dashboard with 5 focused desktop/mobile screens, `+6h` multi-metric forecasting, and 90-day SLA tracking.
 
-The repository contains reference configuration only. It does not include production node
-inventories, IP addresses, database credentials, or Cloudflare tokens.
+> This repository contains application code and sanitized reference configurations only. It never stores production host inventories, IP addresses, database credentials, or Cloudflare tokens.
 
 ## Architecture
 
 ```text
-Global VM Fleet (Linux + FreeBSD, IPv4 + IPv6)
-  └─ Fluent Bit exec (30s POSIX collector + TCP 443 RTT probe)
-       │ HTTPS / WireGuard push
+Global VM Fleet (Linux + FreeBSD, x86_64 + arm64)
+  └─ Fluent Bit exec (30s zero-dependency POSIX collector + TCP 443 RTT probe)
+       │ Private WireGuard / HTTPS push
        ▼
 Aggregator Hub (Vector)
-  └─► Localhost HTTP batch (30s) ─► MODO Bridge (127.0.0.1) ─► OCI MySQL HeatWave
-                                  + Daily systemd timer (60d pruning + forecast refresh)
+  ├─► Raw text logs ──► R2 archival (isolated path, untouched by metrics)
+  └─► Localhost HTTP batch (30s) ─► MODO Bridge (127.0.0.1:8120)
+                                      ├─► OCI MySQL HeatWave (`modo` schema)
+                                      │     • vm_telemetry (60d raw retention)
+                                      │     • vm_telemetry_hourly / _daily (permanent)
+                                      │     • node_inventory (throttled host specs)
+                                      ├─► Hourly timer: +6h forecasts & anomaly precompute
+                                      └─► Daily timer: permanent rollups → 60d pruning
 
-Browser
-  └─► Cloudflare Worker (read-only, 15s Edge Cache, strict CSP & bot shield)
-        └─► Cloudflare Hyperdrive (read-only DB user via private Cloudflare Tunnel)
-              └─► OCI MySQL HeatWave (vm_telemetry + latency forecast)
+Browser (Desktop & Mobile)
+  └─► Cloudflare Worker (read-only, Edge Cache, strict nonce CSP & bot shield)
+        └─► Cloudflare Hyperdrive (SELECT-only DB user via private Cloudflare Tunnel)
+              └─► OCI MySQL HeatWave (`modo`)
 ```
 
-## Key Features
+## Five-Screen Dashboard
 
-- **Unified collection**: zero-dependency `/bin/sh` + `awk` collectors for Linux and FreeBSD,
-  measuring CPU, memory, disk, physical NIC throughput, load, uptime, and pure TCP handshake RTT.
-- **Least-privilege separation**: the public-facing Worker connects through Hyperdrive using a
-  strictly read-only MySQL account (`SELECT` only); database writes stay inside the private VCN.
-- **Dual-engine 6-hour latency forecast**: uses Oracle HeatWave AutoML (`sys.ML_PREDICT_ROW`)
-  when enabled and seamlessly falls back to a diurnal 10% trimmed-mean historical baseline with
-  real-time EMA drift calibration.
-- **Single-screen node map UI**: responsive `100vw × 100dvh` layout with zero external CDN
-  dependencies, nonce-protected CSP, Atlantic-centered world map with region auto-zoom, grouped
-  node sidebar, and a multi-series `24H / 7D` chart (`NET / CPU / MEM / RTT +6H`).
-- **Automated CI checks**: enforces the 400-line per-file source policy, POSIX shell syntax,
-  Python bridge unit tests, TypeScript type-checking, Worker unit tests, and Wrangler bundling.
+Zero external CDN dependencies, desktop viewport-locked layout, and dedicated mobile interface with a fixed bottom tab bar, bento node cards, and touch-scrubbable SVG charts:
+
+1. **`OVERVIEW`** — Full-viewport Atlantic-centered world topology map with region auto-zoom (`CN / SG / JP / US`), bidirectional cross-region arcs, and click-to-inspect node HUD.
+2. **`LIVE`** — Per-VM horizontal lane curves (`24H / 7D`, `RTT / NET / CPU / MEM` with `+6h` forecasts) paired with a grouped horizontal node matrix (auto-converts to 2-column cards on mobile).
+3. **`NODES`** — Single-host deep diagnostics: OS/kernel/arch/cores/boot inventory, CPU (`total / iowait / steal`) + normalized load (`1/5/15`), memory + Swap + `+6h` forecast, disk capacity & read/write I/O, and per-node RX/TX + TCP/errors.
+4. **`NETWORK`** — Regional group comparison (`CN / SG / JP / US`), per-node latency stability & jitter whisker chart (`Min — Avg — P95 — Max`), aggregate RX vs TX bandwidth split, and fleet TCP socket / NIC error trends.
+5. **`HISTORY`** — Permanent hourly/daily rollups (`30D / 90D / ALL`) with a 90-day daily availability (SLA) heatmap and long-term resource/latency trend lines.
+
+## Collected Metrics
+
+- **High-frequency (30s)**: CPU total / `iowait` / `steal`, load (`1 / 5 / 15`), memory (used / total / available / `%`), Swap `%`, root disk capacity (`%`, used/total GB) & block read/write B/s, physical NIC RX/TX B/s & error/drop rate, established TCP sockets, failed systemd units (Linux), pure TCP handshake RTT, uptime, and correlated log activity counts.
+- **Low-frequency host inventory**: OS name, kernel version, CPU architecture, core count, total RAM/disk, and boot timestamp (throttled upserts into `node_inventory`).
 
 ## Repository Layout
 
 ```text
 modo/
-├── collector/                  # POSIX sh + awk collectors (Linux & FreeBSD)
-├── bridge/
+├── collector/                        # Zero-dependency POSIX sh + awk collectors
+│   ├── vm-metrics-linux.sh
+│   └── vm-metrics-freebsd.sh
+├── bridge/                           # Localhost Vector-to-MySQL bridge & maintenance CLI
 │   ├── config/nodes.json.example
-│   ├── src/                    # localhost Vector-to-MySQL ingest & maintenance CLI
+│   ├── sql/schema.sql                # Reference DDL for `modo` schema
+│   ├── src/
+│   │   ├── ingest_server.py          # Localhost HTTP batch receiver
+│   │   ├── ingest_rows.py            # Metric normalization & throttled inventory cache
+│   │   ├── maintenance.py            # Permanent rollups, 60d pruning & refresh CLI
+│   │   ├── ml_precompute.py          # Hourly RTT/NET/MEM +6h forecasts & anomaly scoring
+│   │   ├── ml_sql.py                 # Training & snapshot SQL queries
+│   │   └── db.py                     # Pooled & direct MySQL connection helpers
 │   └── tests/
-├── edge-app/
-│   ├── src/                    # Cloudflare Worker, Hyperdrive DB queries, forecast, dashboard UI
+├── edge-app/                         # Read-only Cloudflare Worker + Hyperdrive dashboard
+│   ├── src/
+│   │   ├── index.ts                  # Worker router & Edge Cache controller
+│   │   ├── http/security.ts          # Strict CSP nonce, security headers & bot guard
+│   │   ├── data/                     # Read-only MySQL queries & domain helpers
+│   │   │   ├── connection.ts
+│   │   │   ├── latest.ts
+│   │   │   ├── history.ts
+│   │   │   ├── long-history.ts
+│   │   │   ├── forecast.ts
+│   │   │   └── nodes.ts
+│   │   └── ui/
+│   │       ├── template.ts           # 5-screen HTML document assembly
+│   │       ├── styles/               # base.css, live.css, screens.css, mobile.css
+│   │       ├── shared/               # map-data.ts, mini-chart.client.js
+│   │       └── screens/              # 1-to-1 client controllers for all 5 screens
 │   ├── tests/
 │   └── wrangler.jsonc
-├── deploy/                     # reference systemd service and timer units
-├── docs/
-└── scripts/                    # 400-line source policy check
+├── deploy/                           # Reference systemd services & timers
+├── docs/deployment/                  # Oracle MySQL HeatWave deployment notes
+└── scripts/                          # 400-line per-file source policy guard
 ```
 
 ## Quick Start
@@ -70,13 +96,12 @@ cp bridge/config/nodes.json.example bridge/config/nodes.json
 python3 -m venv bridge/venv
 source bridge/venv/bin/activate
 pip install -r bridge/requirements.txt
-cd bridge && pytest -v tests/
+pytest -v bridge/tests/
 ```
 
 ### Edge Worker
 
-Update the `hyperdrive` ID in `edge-app/wrangler.jsonc` to match your Cloudflare Hyperdrive
-configuration, then run:
+Set your Cloudflare Hyperdrive ID in `edge-app/wrangler.jsonc`, then verify locally:
 
 ```bash
 cd edge-app
@@ -86,3 +111,7 @@ pnpm run typecheck
 pnpm test
 pnpm dev
 ```
+
+## CI & Quality Policy
+
+Every push runs automated checks enforcing a strict **≤ 400 lines per first-party source file** policy (`scripts/check_source_file_lines.py`), POSIX shell syntax checks on both collectors, Python unit tests, TypeScript type-checking, Worker unit tests (including syntax parsing of all client JS modules), and Wrangler dry-run bundling.

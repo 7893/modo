@@ -1,6 +1,8 @@
-import { fetchHistory, fetchLatestNodes, openDb } from "./db.ts";
-import { fetchLongHistory } from "./db-long.ts";
-import { fetchLatencyForecast } from "./forecast.ts";
+import { openDb } from "./data/connection.ts";
+import { fetchLatencyForecast } from "./data/forecast.ts";
+import { fetchHistory } from "./data/history.ts";
+import { fetchLatestNodes } from "./data/latest.ts";
+import { fetchLongHistory } from "./data/long-history.ts";
 import {
   NO_STORE_CACHE_CONTROL,
   canonicalCacheUrl,
@@ -11,7 +13,7 @@ import {
   plainError,
   robotsResponse,
   securityHeaders,
-} from "./security.ts";
+} from "./http/security.ts";
 import { renderDashboardHtml } from "./ui/template.ts";
 
 export interface Env {

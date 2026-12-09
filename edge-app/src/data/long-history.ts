@@ -1,5 +1,5 @@
 import type { Connection, RowDataPacket } from "mysql2/promise";
-import { numOrNull, QUERY_TIMEOUT_MS } from "./db.ts";
+import { numOrNull, QUERY_TIMEOUT_MS } from "./connection.ts";
 
 export interface SlaDayCell {
   d: string;

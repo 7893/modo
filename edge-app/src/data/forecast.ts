@@ -1,5 +1,6 @@
 import type { Connection, RowDataPacket } from "mysql2/promise";
-import { QUERY_TIMEOUT_MS, type TelemetryNode } from "./db.ts";
+import { QUERY_TIMEOUT_MS } from "./connection.ts";
+import type { TelemetryNode } from "./latest.ts";
 
 export interface ForecastPoint { h: number; ts: number; ms: number; }
 export interface MetricForecastPoint { h: number; ts: number; v: number; }

@@ -13,7 +13,7 @@ import {
   normalizeHistoryRange,
   robotsResponse,
   securityHeaders,
-} from "../src/security.ts";
+} from "../src/http/security.ts";
 import {
   blendForecast,
   buildHorizonSeries,
@@ -23,8 +23,8 @@ import {
   latencyToPeriod,
   parseMlPrediction,
   resolveMlTarget,
-} from "../src/forecast.ts";
-import { assignNodeColors, resolveRegion } from "../src/nodes.ts";
+} from "../src/data/forecast.ts";
+import { assignNodeColors, resolveRegion } from "../src/data/nodes.ts";
 
 test("anti-crawler guards block empty, curl, and bot user agents", () => {
   assert.equal(isBotOrProbe(new Request("https://example.com/")), true);
@@ -181,12 +181,14 @@ test("dynamic region resolution and color assignment", () => {
 test("client JavaScript modules parse with valid syntax", () => {
   const uiDir = path.resolve(import.meta.dirname, "../src/ui");
   for (const file of [
-    "client-map.client.js",
-    "client-chart.client.js",
-    "client-nodes.client.js",
-    "client-network.client.js",
-    "client-history.client.js",
-    "client-app.client.js",
+    "shared/mini-chart.client.js",
+    "screens/overview-map.client.js",
+    "screens/live-lanes.client.js",
+    "screens/live-matrix.client.js",
+    "screens/nodes.client.js",
+    "screens/network.client.js",
+    "screens/history.client.js",
+    "screens/app.client.js",
   ]) {
     const code = fs.readFileSync(path.join(uiDir, file), "utf8");
     assert.doesNotThrow(() => new vm.Script(code, { filename: file }));

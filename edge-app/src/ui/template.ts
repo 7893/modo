@@ -1,14 +1,16 @@
-import baseCss from "./base.css";
-import panelsCss from "./panels.css";
-import screensCss from "./screens.css";
-import mobileCss from "./mobile.css";
-import { WORLD_LANDMASSES } from "./map-data.ts";
-import mapClientJs from "./client-map.client.js";
-import chartClientJs from "./client-chart.client.js";
-import nodesClientJs from "./client-nodes.client.js";
-import networkClientJs from "./client-network.client.js";
-import historyClientJs from "./client-history.client.js";
-import appClientJs from "./client-app.client.js";
+import baseCss from "./styles/base.css";
+import liveCss from "./styles/live.css";
+import screensCss from "./styles/screens.css";
+import mobileCss from "./styles/mobile.css";
+import { WORLD_LANDMASSES } from "./shared/map-data.ts";
+import miniChartClientJs from "./shared/mini-chart.client.js";
+import overviewMapClientJs from "./screens/overview-map.client.js";
+import liveLanesClientJs from "./screens/live-lanes.client.js";
+import liveMatrixClientJs from "./screens/live-matrix.client.js";
+import nodesClientJs from "./screens/nodes.client.js";
+import networkClientJs from "./screens/network.client.js";
+import historyClientJs from "./screens/history.client.js";
+import appClientJs from "./screens/app.client.js";
 
 const LANDMASSES_JSON = JSON.stringify(WORLD_LANDMASSES).replace(/</g, "\\u003c");
 
@@ -23,7 +25,7 @@ export function renderDashboardHtml(nonce: string): string {
   <meta name="googlebot" content="noindex, nofollow">
   <meta name="bingbot" content="noindex, nofollow">
   <title>MODO · Node Status</title>
-  <style>${baseCss}\n${panelsCss}\n${screensCss}\n${mobileCss}</style>
+  <style>${baseCss}\n${liveCss}\n${screensCss}\n${mobileCss}</style>
 </head>
 <body>
   <header class="masthead">
@@ -243,8 +245,10 @@ export function renderDashboardHtml(nonce: string): string {
   </main>
 
   <script nonce="${nonce}">window.__MODO_LANDMASSES__=${LANDMASSES_JSON};</script>
-  <script nonce="${nonce}">${mapClientJs}</script>
-  <script nonce="${nonce}">${chartClientJs}</script>
+  <script nonce="${nonce}">${miniChartClientJs}</script>
+  <script nonce="${nonce}">${overviewMapClientJs}</script>
+  <script nonce="${nonce}">${liveLanesClientJs}</script>
+  <script nonce="${nonce}">${liveMatrixClientJs}</script>
   <script nonce="${nonce}">${nodesClientJs}</script>
   <script nonce="${nonce}">${networkClientJs}</script>
   <script nonce="${nonce}">${historyClientJs}</script>
