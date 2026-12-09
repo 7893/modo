@@ -1,6 +1,7 @@
 import baseCss from "./base.css";
 import panelsCss from "./panels.css";
 import screensCss from "./screens.css";
+import mobileCss from "./mobile.css";
 import { WORLD_LANDMASSES } from "./map-data.ts";
 import mapClientJs from "./client-map.client.js";
 import chartClientJs from "./client-chart.client.js";
@@ -16,12 +17,13 @@ export function renderDashboardHtml(nonce: string): string {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1517">
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <meta name="googlebot" content="noindex, nofollow">
   <meta name="bingbot" content="noindex, nofollow">
   <title>MODO · Node Status</title>
-  <style>${baseCss}\n${panelsCss}\n${screensCss}</style>
+  <style>${baseCss}\n${panelsCss}\n${screensCss}\n${mobileCss}</style>
 </head>
 <body>
   <header class="masthead">
@@ -39,19 +41,34 @@ export function renderDashboardHtml(nonce: string): string {
     </div>
 
     <nav class="screen-nav" role="tablist" aria-label="Dashboard screens">
-      <button class="stab active" data-screen="overview" type="button">OVERVIEW</button>
-      <button class="stab" data-screen="live" type="button">LIVE</button>
-      <button class="stab" data-screen="nodes" type="button">NODES</button>
-      <button class="stab" data-screen="network" type="button">NETWORK</button>
-      <button class="stab" data-screen="history" type="button">HISTORY</button>
+      <button class="stab active" data-screen="overview" type="button">
+        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        <span>OVERVIEW</span>
+      </button>
+      <button class="stab" data-screen="live" type="button">
+        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><polyline points="3 14 8 14 10.5 6 14 18 16.5 12 21 12"/></svg>
+        <span>LIVE</span>
+      </button>
+      <button class="stab" data-screen="nodes" type="button">
+        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/><circle cx="8" cy="7" r="1" fill="currentColor"/><circle cx="8" cy="17" r="1" fill="currentColor"/></svg>
+        <span>NODES</span>
+      </button>
+      <button class="stab" data-screen="network" type="button">
+        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 18L12 6l7 12M8.5 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/></svg>
+        <span>NETWORK</span>
+      </button>
+      <button class="stab" data-screen="history" type="button">
+        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 15v-4M11 15V9M15 15v-3M19 15"/></svg>
+        <span>HISTORY</span>
+      </button>
     </nav>
 
     <div class="status-strip">
-      <span class="stat-item"><span class="pip" id="head-pip"></span><span class="stat-k">Nodes</span><span class="stat-v cel" id="head-online">--</span></span>
-      <span class="stat-item"><span class="stat-k">Logs</span><span class="stat-v" id="head-logs">--</span></span>
-      <span class="stat-item"><span class="stat-k">Avg RTT</span><span class="stat-v cel" id="head-rtt">--</span></span>
-      <span class="stat-item"><span class="stat-k">Flow</span><span class="stat-v" id="head-io">--</span></span>
-      <span class="stat-item"><span class="stat-k">Sync</span><span class="stat-v" id="head-sync">--</span></span>
+      <span class="stat-item"><span class="pip" id="head-pip"></span><span class="stat-k">Nodes</span><span class="stat-v cel" id="head-online">--/--</span></span>
+      <span class="stat-item stat-hide-sm"><span class="stat-k">Logs</span><span class="stat-v" id="head-logs">--/--</span></span>
+      <span class="stat-item"><span class="stat-k">RTT</span><span class="stat-v cel" id="head-rtt">--ms</span></span>
+      <span class="stat-item stat-hide-sm"><span class="stat-k">Flow</span><span class="stat-v" id="head-io">--</span></span>
+      <span class="stat-item stat-hide-xs"><span class="stat-k">Sync</span><span class="stat-v" id="head-sync">--</span></span>
     </div>
     <div class="sync-bar" id="sync-bar"></div>
   </header>

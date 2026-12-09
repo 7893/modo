@@ -303,9 +303,9 @@
     });
     svg.appendChild(guide);
 
-    svg.onmousemove = (e) => {
+    const updateAtClientX = (clientX) => {
       const rect = svg.getBoundingClientRect();
-      const relX = ((e.clientX - rect.left) / rect.width) * W;
+      const relX = ((clientX - rect.left) / Math.max(1, rect.width)) * W;
       if (relX < padL || relX > padL + plotW) {
         guide.setAttribute("visibility", "hidden");
         hoverBox.classList.remove("show");
@@ -357,11 +357,17 @@
       }
     };
 
-    svg.onmouseleave = () => {
+    const clearHover = () => {
       guide.setAttribute("visibility", "hidden");
       hoverBox.classList.remove("show");
       for (const ln of lanes) { ln.dot.setAttribute("visibility", "hidden"); ln.valLbl.textContent = ln.baseText; }
     };
+
+    svg.onmousemove = (e) => updateAtClientX(e.clientX);
+    svg.onmouseleave = clearHover;
+    svg.ontouchstart = (e) => { if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
+    svg.ontouchmove = (e) => { if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
+    svg.ontouchend = clearHover;
   }
 
   window.ModoChart = { drawChart, fmtRate, compactRate };

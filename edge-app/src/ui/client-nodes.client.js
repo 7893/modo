@@ -135,9 +135,9 @@
     const fmtVal = opts.fmtHover || opts.fmtY || ((v) => v.toFixed(1));
     const fmtTipTs = opts.fmtTipX || opts.fmtX || fmtClock;
 
-    svg.onmousemove = (e) => {
+    const updateAtClientX = (clientX) => {
       const box = svg.getBoundingClientRect();
-      const relX = ((e.clientX - box.left) / Math.max(1, box.width)) * W;
+      const relX = ((clientX - box.left) / Math.max(1, box.width)) * W;
       if (relX < pad.l || relX > W - pad.r) {
         guide.setAttribute("visibility", "hidden");
         hoverBox.classList.remove("show");
@@ -178,11 +178,17 @@
       }
     };
 
-    svg.onmouseleave = () => {
+    const clearHover = () => {
       guide.setAttribute("visibility", "hidden");
       hoverBox.classList.remove("show");
       for (const r of rendered) r.dot.setAttribute("visibility", "hidden");
     };
+
+    svg.onmousemove = (e) => updateAtClientX(e.clientX);
+    svg.onmouseleave = clearHover;
+    svg.ontouchstart = (e) => { if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
+    svg.ontouchmove = (e) => { if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
+    svg.ontouchend = clearHover;
   }
 
   function shortArch(arch) {

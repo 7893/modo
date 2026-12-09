@@ -85,7 +85,7 @@
       el.addEventListener("click", () => onInspectNode(el.dataset.node));
     });
 
-    wrap.onmouseover = (e) => {
+    const showCellTip = (e) => {
       const cell = e.target && e.target.closest ? e.target.closest(".sla-cell") : null;
       if (!cell || !tip) return;
       const nm = cell.dataset.n;
@@ -101,6 +101,8 @@
           (info.dsk !== null ? " · DSK " + info.dsk.toFixed(1) + "%" : "");
       }
     };
+    wrap.onmouseover = showCellTip;
+    wrap.onclick = showCellTip;
   }
 
   function renderLongTrend(data, state) {

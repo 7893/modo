@@ -286,18 +286,3 @@
 .s-log-sub { font-size: clamp(9.5px, 0.66vw, 10.6px); color: var(--muted); line-height: 1; }
 .s-log-sub.quiet { color: var(--brass); }
 .s-log-sub.offline { color: var(--vermilion-bright); }
-
-/* Mobile & narrow viewport stacking (desktop > 960px remains viewport-locked) */
-@media (max-width: 960px) {
-  html, body { height: auto; min-height: 100dvh; overflow-x: hidden; overflow-y: auto; }
-  body { display: flex; flex-direction: column; width: 100%; }
-  .masthead { height: auto; padding: 8px 10px; flex-wrap: wrap; gap: 6px; }
-  .status-strip { flex-wrap: wrap; gap: 6px 12px; }
-  .workspace { display: flex; flex-direction: column; overflow: visible; }
-  .stage { display: flex; flex-direction: column; border-right: none; overflow: visible; }
-  .map-plate { height: clamp(280px, 46vh, 420px); }
-  .sidebar { height: 260px; border-bottom: 1px solid var(--rule); }
-  .m-groups { overflow-x: auto; }
-  .m-col { min-width: 66px; }
-  .chart-panel { height: clamp(440px, 65vh, 640px); }
-}

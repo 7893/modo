@@ -2,10 +2,13 @@
 .screen-nav {
   display: inline-flex;
   align-items: center;
+  justify-self: center;
   border: 1px solid var(--rule);
   background: var(--bg-deep);
   flex-shrink: 0;
 }
+
+.stab-ico { display: none; }
 
 .stab {
   background: transparent;
@@ -300,17 +303,3 @@
 .sla-pct { font-size: clamp(11px, 0.8vw, 12.5px); text-align: right; color: var(--celadon); }
 .sla-pct.warn { color: var(--brass-bright); }
 .sla-pct.bad { color: var(--vermilion-bright); }
-
-@media (max-width: 960px) {
-  .screen-nav { order: 3; width: 100%; justify-content: center; overflow-x: auto; }
-  .screen-view.active { height: auto; min-height: 75vh; overflow: visible; }
-  #screen-overview .map-plate { height: 68vh; }
-  #screen-live.active { display: flex; flex-direction: column; }
-  #screen-live .chart-panel { height: 380px; }
-  #screen-nodes.active { display: flex; flex-direction: column; }
-  .node-rail { max-height: 220px; border-right: none; border-bottom: 1px solid var(--rule); }
-  .diag-grid { grid-template-columns: 1fr; grid-template-rows: repeat(4, 220px); }
-  .reg-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .net-grid, .net-right { display: flex; flex-direction: column; }
-  #screen-history.active { display: flex; flex-direction: column; }
-}

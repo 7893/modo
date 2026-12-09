@@ -213,8 +213,9 @@
 
   function measureSize() {
     const canvas = mapState.svg && mapState.svg.parentElement;
-    const W = Math.max(480, Math.floor((canvas && canvas.clientWidth) || 1000));
-    const H = Math.max(220, Math.floor((canvas && canvas.clientHeight) || 460));
+    if (!canvas || canvas.clientWidth === 0 || canvas.clientHeight === 0) return null;
+    const W = Math.max(320, Math.floor(canvas.clientWidth));
+    const H = Math.max(220, Math.floor(canvas.clientHeight));
     return { W, H };
   }
 
@@ -227,26 +228,25 @@
     svg.appendChild(arcLayer);
     svg.appendChild(nodeLayer);
     svg.addEventListener("click", (e) => { if (!e.target.closest(".node-g") && onClearSelection) onClearSelection(); });
-    Object.assign(mapState, { svg, bgLayer, landLayer, arcLayer, nodeLayer });
+    Object.assign(mapState, { svg, bgLayer, landLayer, arcLayer, nodeLayer, width: 0, height: 0 });
 
-    const { W, H } = measureSize();
-    mapState.width = W;
-    mapState.height = H;
-    drawBaseMap("all", W, H);
+    const syncSize = () => {
+      const next = measureSize();
+      if (!next) return;
+      if (next.W === mapState.width && next.H === mapState.height) return;
+      mapState.width = next.W;
+      mapState.height = next.H;
+      drawBaseMap(mapState.region, next.W, next.H);
+      if (mapState.lastRenderState && mapState.lastCallbacks) {
+        renderMapNodes(mapState.lastRenderState, mapState.lastCallbacks);
+      }
+    };
+
+    syncSize();
+    if (!mapState.width) requestAnimationFrame(syncSize);
 
     if (typeof ResizeObserver !== "undefined" && svg.parentElement) {
-      new ResizeObserver(() => {
-        const canvas = svg.parentElement;
-        if (!canvas || canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
-        const next = measureSize();
-        if (next.W === mapState.width && next.H === mapState.height) return;
-        mapState.width = next.W;
-        mapState.height = next.H;
-        drawBaseMap(mapState.region, next.W, next.H);
-        if (mapState.lastRenderState && mapState.lastCallbacks) {
-          renderMapNodes(mapState.lastRenderState, mapState.lastCallbacks);
-        }
-      }).observe(svg.parentElement);
+      new ResizeObserver(syncSize).observe(svg.parentElement);
     }
   }
 
@@ -256,7 +256,9 @@
     mapState.lastCallbacks = callbacks;
 
     const region = state.activeRegion || "all";
-    const { W, H } = measureSize();
+    const measured = measureSize();
+    if (!measured) return;
+    const { W, H } = measured;
     let view = fitView(region, W, H);
     if (region !== mapState.region || W !== mapState.width || H !== mapState.height) {
       mapState.region = region;

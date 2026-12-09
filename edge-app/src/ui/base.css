@@ -48,22 +48,22 @@ body {
     linear-gradient(180deg, #0d1719 0%, #0a1214 100%);
 }
 
-/* Masthead */
+/* Masthead: 3-column grid locks center nav dead-still as right stats populate */
 .masthead {
   height: var(--head-h);
   padding: 0 12px;
   border-bottom: 1px solid var(--rule);
   background: rgba(12, 21, 23, 0.95);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   position: relative;
   min-width: 0;
   overflow: hidden;
 }
 
-.brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; justify-self: start; }
 .compass-emblem { width: 22px; height: 22px; flex-shrink: 0; color: var(--celadon); }
 .brand-title { font-family: var(--serif); font-size: clamp(16px, 1.25vw, 19px); font-weight: 600; letter-spacing: 0.16em; color: var(--ink); line-height: 1; }
 .brand-divider { width: 1px; height: 15px; background: var(--rule-strong); }
@@ -72,6 +72,7 @@ body {
 .status-strip {
   display: flex;
   align-items: center;
+  justify-self: end;
   gap: clamp(10px, 1.1vw, 16px);
   font-family: var(--mono);
   font-size: clamp(12.5px, 0.92vw, 14px);
@@ -83,6 +84,10 @@ body {
 .stat-item { display: inline-flex; align-items: center; gap: 5px; }
 .stat-k { color: var(--muted); font-size: clamp(10.5px, 0.76vw, 12px); letter-spacing: 0.08em; text-transform: uppercase; }
 .stat-v { color: var(--ink); font-weight: 500; }
+#head-online, #head-logs { display: inline-block; min-width: 4.6ch; text-align: right; }
+#head-rtt { display: inline-block; min-width: 4.8ch; text-align: right; }
+#head-io { display: inline-flex; align-items: center; gap: 5px; min-width: 11.5ch; justify-content: flex-end; }
+#head-sync { display: inline-block; min-width: 6.2ch; text-align: right; }
 .stat-v.cel { color: var(--celadon); }
 .stat-v.bra { color: var(--brass-bright); }
 .stat-v.ver { color: var(--vermilion-bright); }
@@ -98,13 +103,17 @@ body {
   height: 1px;
   background: var(--celadon-deep);
   width: 100%;
+  transform: scaleX(1);
   transform-origin: left center;
   transition: transform 1s linear;
+  will-change: transform;
   opacity: 0.75;
 }
 
 /* Main Workspace: 5-Screen Full-Viewport Deck */
 .workspace {
+  width: 100%;
+  height: 100%;
   min-height: 0;
   min-width: 0;
   display: block;
@@ -162,6 +171,8 @@ body {
   font-size: clamp(11px, 0.8vw, 12.5px);
   letter-spacing: 0.05em;
   padding: 4px 10px;
+  min-width: 58px;
+  text-align: center;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   white-space: nowrap;

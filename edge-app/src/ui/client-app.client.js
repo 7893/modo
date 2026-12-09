@@ -158,13 +158,13 @@
         colsHtml +=
           '<div class="m-col' + (isAct ? " active" : "") + (isOff ? " is-offline" : "") + '" data-node="' + esc(n.name) + '">' +
             '<div class="m-node-head"><span class="s-swatch" style="background:' + esc(dotCol) + '"></span><span class="s-code">' + esc(n.name) + "</span></div>" +
-            '<div class="m-cell"><div class="s-mv' + lvl(cpuPct) + '">' + esc(shortPct(n.cpu_num)) + '</div><div class="s-track"><div class="s-fill' + lvl(cpuPct) + '" style="width:' + cpuPct + '%"></div></div></div>' +
-            '<div class="m-cell"><div class="s-mv' + lvl(memPct) + '">' + esc(shortPct(n.mem_num)) + '</div><div class="s-track"><div class="s-fill mem' + lvl(memPct) + '" style="width:' + memPct + '%"></div></div></div>' +
-            '<div class="m-cell"><div class="s-mv' + lvl(dskPct) + '">' + esc(shortPct(n.disk_num)) + '</div><div class="s-track"><div class="s-fill dsk' + lvl(dskPct) + '" style="width:' + dskPct + '%"></div></div></div>' +
-            '<div class="m-cell"><span class="s-rx">' + esc(window.ModoChart.compactRate(n.rx_bps)) + "</span></div>" +
-            '<div class="m-cell"><span class="s-tx">' + esc(window.ModoChart.compactRate(n.tx_bps)) + "</span></div>" +
-            '<div class="m-cell"><span class="s-rtt-v ' + rttCls + '">' + esc(rttTxt) + "</span></div>" +
-            '<div class="m-cell"><span class="s-log-sub ' + esc(n.log_status) + '">' + esc(logTxt) + "</span></div>" +
+            '<div class="m-cell" data-k="CPU"><div class="s-mv' + lvl(cpuPct) + '">' + esc(shortPct(n.cpu_num)) + '</div><div class="s-track"><div class="s-fill' + lvl(cpuPct) + '" style="width:' + cpuPct + '%"></div></div></div>' +
+            '<div class="m-cell" data-k="MEM"><div class="s-mv' + lvl(memPct) + '">' + esc(shortPct(n.mem_num)) + '</div><div class="s-track"><div class="s-fill mem' + lvl(memPct) + '" style="width:' + memPct + '%"></div></div></div>' +
+            '<div class="m-cell" data-k="DSK"><div class="s-mv' + lvl(dskPct) + '">' + esc(shortPct(n.disk_num)) + '</div><div class="s-track"><div class="s-fill dsk' + lvl(dskPct) + '" style="width:' + dskPct + '%"></div></div></div>' +
+            '<div class="m-cell" data-k="RX ↓"><span class="s-rx">' + esc(window.ModoChart.compactRate(n.rx_bps)) + "</span></div>" +
+            '<div class="m-cell" data-k="TX ↑"><span class="s-tx">' + esc(window.ModoChart.compactRate(n.tx_bps)) + "</span></div>" +
+            '<div class="m-cell" data-k="RTT"><span class="s-rtt-v ' + rttCls + '">' + esc(rttTxt) + "</span></div>" +
+            '<div class="m-cell" data-k="LOG"><span class="s-log-sub ' + esc(n.log_status) + '">' + esc(logTxt) + "</span></div>" +
           "</div>";
       }
       groupsHtml +=
@@ -260,6 +260,7 @@
     state.activeScreen = name;
     document.querySelectorAll(".stab").forEach((b) => b.classList.toggle("active", b.dataset.screen === name));
     document.querySelectorAll(".screen-view").forEach((sec) => sec.classList.toggle("active", sec.id === "screen-" + name));
+    window.scrollTo(0, 0);
     requestAnimationFrame(() => renderActiveScreen());
   }
 
