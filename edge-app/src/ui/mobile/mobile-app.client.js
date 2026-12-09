@@ -10,6 +10,7 @@
     metricForecasts: {},
     activeTab: "home",
     activeRegion: "all",
+    activeMetric: "rtt",
     activeRange: "24h",
     selectedNode: null,
     detailNode: null,
@@ -59,6 +60,11 @@
         state.selectedNode = state.selectedNode === name ? null : name;
         renderActive();
       });
+    } else if (state.activeTab === "live") {
+      window.ModoMobileViews.renderLive(state, (name) => {
+        state.selectedNode = state.selectedNode === name ? null : name;
+        renderActive();
+      }, inspectNode);
     } else if (state.activeTab === "nodes") {
       window.ModoMobileViews.renderNodes(state, (name) => {
         state.detailNode = name;
@@ -132,7 +138,16 @@
     btn.addEventListener("click", () => {
       state.activeRegion = btn.dataset.filter;
       state.selectedNode = null;
-      document.querySelectorAll(".m-reg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".m-reg-btn").forEach((b) => b.classList.toggle("active", b.dataset.filter === state.activeRegion));
+      renderActive();
+    });
+  });
+
+  document.querySelectorAll(".m-met-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (state.activeMetric === btn.dataset.metric) return;
+      state.activeMetric = btn.dataset.metric;
+      document.querySelectorAll(".m-met-btn").forEach((b) => b.classList.toggle("active", b.dataset.metric === state.activeMetric));
       renderActive();
     });
   });

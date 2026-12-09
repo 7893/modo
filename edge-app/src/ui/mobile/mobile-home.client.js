@@ -96,6 +96,8 @@
             rttCls = isAnom ? " anom" : (n.rtt_ms >= 210 ? " high" : "");
           }
         }
+        const logTxt = n.log_status === "ok" ? (n.log_events > 0 ? n.log_events + "ev" : "log ok") : (n.log_status === "offline" ? "log off" : "log " + n.log_status);
+        const logCls = n.log_status === "ok" ? " ok" : (n.log_status === "stale" ? " stale" : " off");
         html +=
           '<div class="m-row" data-node="' + esc(n.name) + '">' +
             '<span class="m-dot" style="background:' + esc(dot) + '"></span>' +
@@ -105,7 +107,7 @@
               '<div class="m-mini-bar"><span>MEM</span><div class="m-bar-t"><div class="m-bar-f mem' + lvl(mem) + '" style="width:' + mem + '%"></div></div><span>' + Math.round(mem) + "%</span></div>" +
               '<div class="m-mini-bar"><span>DSK</span><div class="m-bar-t"><div class="m-bar-f dsk' + lvl(dsk) + '" style="width:' + dsk + '%"></div></div><span>' + Math.round(dsk) + "%</span></div>" +
             "</div>" +
-            '<div class="m-row-rtt' + rttCls + '">' + esc(rttTxt) + "</div>" +
+            '<div class="m-row-right"><div class="m-row-rtt' + rttCls + '">' + esc(rttTxt) + '</div><div class="m-row-log' + logCls + '">' + esc(logTxt) + "</div></div>" +
             '<div class="m-row-chev">›</div>' +
           "</div>";
       }

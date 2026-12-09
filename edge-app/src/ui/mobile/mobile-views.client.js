@@ -26,6 +26,34 @@
     return { min, avg, p95, max, jitter: Math.max(0, p95 - min) };
   }
 
+  function renderLive(state, onSelectLane, onInspectNode) {
+    if (!state.latestStatus) return;
+    const esc = window.ModoMiniChart.esc;
+    const titles = { rtt: "LATENCY LANES", cpu: "CPU LANES", mem: "MEMORY LANES", net: "NETWORK LANES" };
+    const titleEl = document.getElementById("m-live-title");
+    const subEl = document.getElementById("m-live-sub");
+    if (titleEl) titleEl.textContent = titles[state.activeMetric] || "LIVE LANES";
+    if (subEl) {
+      const eng = state.latestStatus.forecast_engine === "heatwave-ml" ? "HEATWAVE +6H" : "BASELINE +6H";
+      subEl.textContent = state.activeRange.toUpperCase() + (state.activeMetric === "cpu" ? "" : " · " + eng);
+    }
+    window.ModoChart.drawChart(state, onSelectLane);
+    const pickEl = document.getElementById("m-live-pick");
+    const nodes = state.latestStatus.nodes || [];
+    const picked = state.selectedNode ? nodes.find((n) => n.name === state.selectedNode) : null;
+    if (picked && pickEl) {
+      const rttTxt = picked.hub ? "HUB" : (picked.rtt_ms !== null ? Math.round(picked.rtt_ms) + "ms" : "--");
+      pickEl.innerHTML =
+        '<div><div style="font-size:13.5px;font-weight:600;color:var(--brass-bright)">' + esc(picked.name) + ' <span style="font-size:11px;color:var(--muted);font-weight:400">' + esc(picked.city) + "</span></div>" +
+        '<div style="font-size:11px;color:var(--sub);margin-top:2px">RTT ' + esc(rttTxt) + " · CPU " + (picked.cpu_num !== null ? picked.cpu_num.toFixed(0) + "%" : "--") + " · MEM " + (picked.mem_num !== null ? picked.mem_num.toFixed(0) + "%" : "--") + "</div></div>" +
+        '<button class="m-pick-btn" id="m-live-go" type="button">Inspect →</button>';
+      pickEl.classList.add("show");
+      document.getElementById("m-live-go").addEventListener("click", () => onInspectNode(picked.name));
+    } else if (pickEl) {
+      pickEl.classList.remove("show");
+    }
+  }
+
   function renderNodes(state, onPickNode) {
     if (!state.latestStatus) return;
     const mc = window.ModoMiniChart;
@@ -68,6 +96,26 @@
       ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + mc.fmtClock(ts); }
       : mc.fmtClock;
 
+    const rttCard = document.getElementById("m-rtt-card");
+    if (rttCard) {
+      if (n.hub) {
+        rttCard.style.display = "none";
+      } else {
+        rttCard.style.display = "";
+        const rf = n.forecast || null;
+        const rttFc = [];
+        if (rf && Array.isArray(rf.horizon) && rf.horizon.length > 0 && samples.length > 0) {
+          rttFc.push({ ts: samples[samples.length - 1].ts, v: n.rtt_ms });
+          for (const h of rf.horizon) rttFc.push({ ts: h.ts, v: h.ms });
+        }
+        document.getElementById("m-rtt-sub").textContent = rf && rf.predicted_ms !== null ? "NOW " + (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--") + " · +6h est " + Math.round(rf.predicted_ms) + "ms" : rttTxt;
+        mc.drawMultiLine(document.getElementById("m-rtt-svg"), [
+          { label: "RTT", color: "#5db8a8", fill: true, points: pts((b) => b.rtt) },
+          { label: "EST", color: "#eebf70", width: 1.35, dash: "4 3", points: rttFc }
+        ], { minSpan: 8, fmtY: (v, sp) => (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms", fmtHover: (v) => Math.round(v) + "ms", fmtTipX });
+      }
+    }
+
     document.getElementById("m-cpu-sub").textContent = "LD " + (n.load1 !== null ? n.load1.toFixed(2) : "--") + " / " + (n.load5 !== null ? n.load5.toFixed(2) : "--") + " / " + (n.load15 !== null ? n.load15.toFixed(2) : "--");
     mc.drawMultiLine(document.getElementById("m-cpu-svg"), [
       { label: "CPU", color: "#5db8a8", fill: true, points: pts((b) => b.cpu) },
@@ -94,13 +142,23 @@
       { label: "W", color: "#eebf70", width: 1.3, points: pts((b) => b.dw) }
     ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
 
-    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps);
+    const nf = (n.metric_forecasts && n.metric_forecasts.net) || null;
+    const netFc = [];
+    if (nf && Array.isArray(nf.horizon) && nf.horizon.length > 0 && samples.length > 0) {
+      netFc.push({ ts: samples[samples.length - 1].ts, v: (n.rx_bps || 0) + (n.tx_bps || 0) });
+      for (const h of nf.horizon) netFc.push({ ts: h.ts, v: h.v });
+    }
+    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps) + (nf && nf.predicted !== null ? " · +6h " + mc.fmtRate(nf.predicted) : "");
     mc.drawMultiLine(document.getElementById("m-net-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: pts((b) => b.rx) },
-      { label: "TX", color: "#eebf70", width: 1.3, points: pts((b) => b.tx) }
+      { label: "TX", color: "#eebf70", width: 1.3, points: pts((b) => b.tx) },
+      { label: "EST", color: "#cfa357", width: 1.25, dash: "4 3", points: netFc }
     ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
 
     document.getElementById("m-inv-sub").textContent = n.city;
+    const logVal = n.log_status === "ok"
+      ? (n.log_events > 0 ? "OK · " + n.log_events + " ev / 30s" : "OK")
+      : (n.log_status === "stale" ? "Stale" : "Offline");
     const kv = [
       ["OS", inv.os_name || "--"],
       ["Kernel", inv.kernel || "--"],
@@ -109,6 +167,7 @@
       ["Total Disk", n.disk_total_gb ? n.disk_total_gb.toFixed(1) + " GB" : "--"],
       ["Uptime", n.uptime],
       ["Last Boot", mc.fmtBoot(inv.boot_at)],
+      ["Log Pipeline", logVal],
       ["Systemd Units", n.failed_units === null ? "N/A" : (n.failed_units === 0 ? "All Healthy" : n.failed_units + " Failed")],
       ["Anomaly", n.ml_anomaly && n.ml_anomaly.flagged ? (n.ml_anomaly.summary || "Flagged") : "Normal"]
     ];
@@ -256,15 +315,15 @@
       fmtTipX: (ts) => new Date(ts).toISOString().slice(0, 10)
     });
 
-    // Crisp 30-day big availability blocks
-    const axis30 = (data.days_axis || []).slice(-30);
+    // Full 90-day horizontally scrollable availability blocks (auto-scrolled to latest)
+    const axis90 = data.days_axis || [];
     const list = document.getElementById("m-sla-list");
     const tip = document.getElementById("m-sla-tip");
     list.innerHTML = names.map((nm) => {
       const info = slaMap[nm] || { sla_90d: null, days: {} };
       const pct = info.sla_90d;
       const pctCls = pct === null ? "" : (pct >= 99.5 ? "c-cel" : (pct >= 95 ? "c-bra" : "c-ver"));
-      const cells = axis30.map((d) => {
+      const cells = axis90.map((d) => {
         const c = info.days[d];
         const cls = !c ? "" : (c.r * 100 >= 99.5 ? " ok" : (c.r * 100 >= 95 ? " warn" : " bad"));
         return '<div class="m-sla-c' + cls + '" data-n="' + esc(nm) + '" data-d="' + d + '"></div>';
@@ -272,9 +331,10 @@
       return (
         '<div class="m-sla-item"><div class="m-sla-top"><span style="font-size:13.5px;font-weight:600">' + esc(nm) + '</span>' +
         '<span class="' + pctCls + '" style="font-size:13px;font-weight:600">90D ' + (pct !== null ? pct.toFixed(2) + "%" : "--") + "</span></div>" +
-        '<div class="m-sla-cells">' + cells + "</div></div>"
+        '<div class="m-sla-scroll"><div class="m-sla-cells">' + cells + "</div></div></div>"
       );
     }).join("");
+    list.querySelectorAll(".m-sla-scroll").forEach((el) => { el.scrollLeft = el.scrollWidth; });
     list.onclick = (e) => {
       const cell = e.target && e.target.closest ? e.target.closest(".m-sla-c") : null;
       if (!cell || !tip) return;
@@ -289,5 +349,5 @@
     };
   }
 
-  window.ModoMobileViews = { renderNodes, renderNetwork, renderSla };
+  window.ModoMobileViews = { renderLive, renderNodes, renderNetwork, renderSla };
 })();
