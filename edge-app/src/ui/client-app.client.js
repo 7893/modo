@@ -98,71 +98,83 @@
       state.latestStatus.age_s !== null ? fmtAge(state.latestStatus.age_s) + " ago" : "waiting";
   }
 
-  function renderNodeDeck() {
+  function renderSidebar() {
     if (!state.latestStatus) return;
-    const list = document.getElementById("side-list");
+    const container = document.getElementById("side-list");
     const nodes = state.latestStatus.nodes || [];
     const activeGroups = GROUPS
       .map((grp) => ({ grp, subset: nodes.filter((n) => n.group === grp.key) }))
       .filter((entry) => entry.subset.length > 0);
 
-    let html = "";
-    const lvl = (p) => p >= 90 ? " err" : p >= 75 ? " warn" : "";
-    const shortPct = (v) => v === null ? "--" : Math.round(v) + "%";
-
-    for (const { grp, subset } of activeGroups) {
-      const on = subset.filter((n) => n.status === "online").length;
-      const isColDim = state.activeRegion !== "all" && grp.key !== state.activeRegion;
-      html += '<div class="d-col' + (isColDim ? " dimmed" : "") + '">';
-      html += '<div class="s-reg-head"><span>' + grp.key + " · " + grp.label + "</span><span>" + on + "/" + subset.length + "</span></div>";
-      html += '<div class="d-col-list" style="grid-template-rows:repeat(' + subset.length + ', minmax(40px, 1fr))">';
-
-      for (const n of subset) {
-        const isOff = n.status !== "online";
-        const isAct = state.selectedNode === n.name;
-        const cpuPct = n.cpu_num !== null ? Math.min(100, Math.max(0, n.cpu_num)) : 0;
-        const memPct = n.mem_num !== null ? Math.min(100, Math.max(0, n.mem_num)) : 0;
-        const dskPct = n.disk_num !== null ? Math.min(100, Math.max(0, n.disk_num)) : 0;
-        const mlAnom = Boolean(n.ml_anomaly && n.ml_anomaly.flagged);
-        const isAnom = Boolean((n.forecast && n.forecast.anomaly) || mlAnom);
-
-        let rttTxt = "--";
-        let rttCls = "off";
-        if (!isOff) {
-          if (n.hub) { rttTxt = "HUB"; rttCls = "hub"; }
-          else if (n.rtt_ms !== null) {
-            rttTxt = Math.round(n.rtt_ms) + "ms";
-            rttCls = isAnom ? "anom" : (n.rtt_ms >= 210 ? "high" : "");
-          }
-        }
-        const logTxt = n.log_status === "ok" ? (n.log_events > 0 ? n.log_events + "ev" : "ok") : (n.log_status === "offline" ? "off" : n.log_status);
-        const dotCol = (isOff || isAnom) ? "#df6547" : n.color;
-
-        html +=
-          '<div class="s-row' + (isAct ? " active" : "") + (isOff ? " is-offline" : (isAnom ? " is-anom" : "")) + '" data-node="' + esc(n.name) + '">' +
-            '<div class="s-top">' +
-              '<div class="s-id"><span class="s-swatch" style="background:' + esc(dotCol) + '"></span><span class="s-code">' + esc(n.name) + "</span>" +
-                (mlAnom ? '<span class="s-anom-tag">ML</span>' : "") +
-              "</div>" +
-              '<div class="s-right"><span class="s-rtt-v ' + rttCls + '">' + esc(rttTxt) + '</span><span class="s-log-sub ' + esc(n.log_status) + '">' + esc(logTxt) + "</span></div>" +
-            "</div>" +
-            '<div class="s-bot">' +
-              '<div class="s-meters">' +
-                '<div class="s-m"><div class="s-mv' + lvl(cpuPct) + '"><span class="s-mk">C</span>' + esc(shortPct(n.cpu_num)) + '</div><div class="s-track"><div class="s-fill' + lvl(cpuPct) + '" style="width:' + cpuPct + '%"></div></div></div>' +
-                '<div class="s-m"><div class="s-mv' + lvl(memPct) + '"><span class="s-mk">M</span>' + esc(shortPct(n.mem_num)) + '</div><div class="s-track"><div class="s-fill mem' + lvl(memPct) + '" style="width:' + memPct + '%"></div></div></div>' +
-                '<div class="s-m"><div class="s-mv' + lvl(dskPct) + '"><span class="s-mk">D</span>' + esc(shortPct(n.disk_num)) + '</div><div class="s-track"><div class="s-fill dsk' + lvl(dskPct) + '" style="width:' + dskPct + '%"></div></div></div>' +
-              "</div>" +
-              '<div class="s-net"><span class="s-rx">↓' + esc(window.ModoChart.compactRate(n.rx_bps)) + '</span><span class="s-tx">↑' + esc(window.ModoChart.compactRate(n.tx_bps)) + "</span></div>" +
-            "</div>" +
-          "</div>";
+    // Split groups cleanly into 2 balanced panes preserving exact original table styling
+    let splitAt = activeGroups.length;
+    if (activeGroups.length > 1) {
+      let bestScore = Infinity;
+      for (let i = 1; i < activeGroups.length; i++) {
+        const leftW = activeGroups.slice(0, i).reduce((a, g) => a + g.subset.length + 0.6, 0);
+        const rightW = activeGroups.slice(i).reduce((a, g) => a + g.subset.length + 0.6, 0);
+        const score = Math.max(leftW, rightW);
+        if (score < bestScore) { bestScore = score; splitAt = i; }
       }
-      html += "</div></div>";
+    }
+    const panes = activeGroups.length > 1
+      ? [activeGroups.slice(0, splitAt), activeGroups.slice(splitAt)]
+      : [activeGroups];
+
+    const lvl = (p) => p >= 90 ? " err" : p >= 75 ? " warn" : "";
+    const shortPct = (v) => v === null ? "--" : (v < 10 ? v.toFixed(1) : Math.round(v)) + "%";
+    const headHtml = '<div class="side-head"><span>Node</span><span>CPU · MEM · DSK</span><span class="r">Net</span><span class="r">RTT</span></div>';
+
+    let outHtml = "";
+    for (const paneGroups of panes) {
+      const rowTracks = [];
+      let rowsHtml = "";
+      for (const { grp, subset } of paneGroups) {
+        const on = subset.filter((n) => n.status === "online").length;
+        rowTracks.push("auto");
+        rowTracks.push("repeat(" + subset.length + ", minmax(0, 1fr))");
+        rowsHtml += '<div class="s-reg-head"><span>' + grp.key + " · " + grp.label + "</span><span>" + on + "/" + subset.length + "</span></div>";
+
+        for (const n of subset) {
+          const isOff = n.status !== "online";
+          const isAct = state.selectedNode === n.name;
+          const isDim = state.activeRegion !== "all" && grp.key !== state.activeRegion;
+          const cpuPct = n.cpu_num !== null ? Math.min(100, Math.max(0, n.cpu_num)) : 0;
+          const memPct = n.mem_num !== null ? Math.min(100, Math.max(0, n.mem_num)) : 0;
+          const dskPct = n.disk_num !== null ? Math.min(100, Math.max(0, n.disk_num)) : 0;
+          const isAnom = Boolean((n.forecast && n.forecast.anomaly) || (n.ml_anomaly && n.ml_anomaly.flagged));
+
+          let rttTxt = "--";
+          let rttCls = "off";
+          if (!isOff) {
+            if (n.hub) { rttTxt = "HUB"; rttCls = "hub"; }
+            else if (n.rtt_ms !== null) {
+              rttTxt = Math.round(n.rtt_ms) + "ms";
+              rttCls = isAnom ? "anom" : (n.rtt_ms >= 210 ? "high" : "");
+            }
+          }
+          const logTxt = n.log_status === "ok" ? (n.log_events > 0 ? n.log_events + " ev" : "log ok") : n.log_status;
+
+          rowsHtml +=
+            '<div class="s-row' + (isAct ? " active" : "") + (isDim ? " dimmed" : "") + (isOff ? " is-offline" : "") + '" data-node="' + esc(n.name) + '">' +
+              '<div class="s-id"><span class="s-swatch" style="background:' + esc(isOff ? "#df6547" : n.color) + '"></span><span class="s-code">' + esc(n.name) + "</span></div>" +
+              '<div class="s-meters">' +
+                '<div class="s-m"><div class="s-mv' + lvl(cpuPct) + '">' + esc(shortPct(n.cpu_num)) + '</div><div class="s-track"><div class="s-fill' + lvl(cpuPct) + '" style="width:' + cpuPct + '%"></div></div></div>' +
+                '<div class="s-m"><div class="s-mv' + lvl(memPct) + '">' + esc(shortPct(n.mem_num)) + '</div><div class="s-track"><div class="s-fill mem' + lvl(memPct) + '" style="width:' + memPct + '%"></div></div></div>' +
+                '<div class="s-m"><div class="s-mv' + lvl(dskPct) + '">' + esc(shortPct(n.disk_num)) + '</div><div class="s-track"><div class="s-fill dsk' + lvl(dskPct) + '" style="width:' + dskPct + '%"></div></div></div>' +
+              "</div>" +
+              '<div class="s-net"><div class="s-rx">↓' + esc(window.ModoChart.compactRate(n.rx_bps)) + '</div><div class="s-tx">↑' + esc(window.ModoChart.compactRate(n.tx_bps)) + "</div></div>" +
+              '<div class="s-rtt"><div class="s-rtt-v ' + rttCls + '">' + esc(rttTxt) + '</div><div class="s-log-sub ' + esc(n.log_status) + '">' + esc(logTxt) + "</div></div>" +
+            "</div>";
+        }
+      }
+      outHtml += '<div class="deck-pane">' + headHtml + '<div class="side-list" style="grid-template-rows:' + rowTracks.join(" ") + '">' + rowsHtml + "</div></div>";
     }
 
-    list.style.gridTemplateColumns = "repeat(" + Math.max(1, activeGroups.length) + ", minmax(0, 1fr))";
-    list.innerHTML = html;
+    container.style.gridTemplateColumns = "repeat(" + panes.length + ", minmax(0, 1fr))";
+    container.innerHTML = outHtml;
 
-    list.querySelectorAll(".s-row").forEach((el) => {
+    container.querySelectorAll(".s-row").forEach((el) => {
       const name = el.dataset.node;
       el.addEventListener("click", () => selectNode(state.selectedNode === name ? null : name));
     });
@@ -236,7 +248,7 @@
       onSelect: (name) => selectNode(state.selectedNode === name ? null : name)
     });
     renderChartHeader();
-    window.ModoChart.drawChart(state);
+    window.ModoChart.drawChart(state, (name) => selectNode(state.selectedNode === name ? null : name));
     document.querySelectorAll(".s-row").forEach((el) => {
       el.classList.toggle("active", state.selectedNode === el.dataset.node);
     });
@@ -244,7 +256,7 @@
 
   function selectNode(name) {
     state.selectedNode = name;
-    renderNodeDeck();
+    renderSidebar();
     syncInteraction();
   }
 
@@ -281,7 +293,7 @@
 
       updateFilterButtons();
       updateMasthead();
-      renderNodeDeck();
+      renderSidebar();
       syncInteraction();
     } catch (err) {
       if (seq !== fetchSeq) return;
@@ -300,7 +312,7 @@
       }
       document.querySelectorAll(".ftab").forEach((b) => b.classList.toggle("active", b === btn));
       updateFilterButtons();
-      renderNodeDeck();
+      renderSidebar();
       syncInteraction();
     });
   });
@@ -310,7 +322,7 @@
       state.activeMetric = btn.dataset.metric;
       document.querySelectorAll(".mbtn").forEach((b) => b.classList.toggle("active", b === btn));
       renderChartHeader();
-      window.ModoChart.drawChart(state);
+      window.ModoChart.drawChart(state, (name) => selectNode(state.selectedNode === name ? null : name));
     });
   });
 
@@ -330,7 +342,9 @@
 
   if (typeof ResizeObserver !== "undefined") {
     new ResizeObserver(() => {
-      if (state.historySamples.length > 0) window.ModoChart.drawChart(state);
+      if (state.historySamples.length > 0) {
+        window.ModoChart.drawChart(state, (name) => selectNode(state.selectedNode === name ? null : name));
+      }
     }).observe(document.getElementById("chart-stage"));
   }
 
