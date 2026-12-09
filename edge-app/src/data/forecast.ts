@@ -8,7 +8,7 @@ export interface MetricForecast { predicted: number | null; baseline: number | n
 export interface NodeAnomaly { flagged: boolean; score: number; engine: string; summary: string; }
 export interface NodeForecast {
   predicted_ms: number | null; baseline_ms: number | null; ema_ms: number | null;
-  period_s: number; anomaly: boolean; horizon: ForecastPoint[];
+  period_s: number; trend: "ok" | "warn" | "bad"; anomaly: boolean; horizon: ForecastPoint[];
 }
 export interface ForecastPayload {
   engine: "heatwave-ml" | "statistical-baseline";
@@ -94,10 +94,40 @@ export function blendForecast(modelMs: number | null, emaMs: number | null): num
   return null;
 }
 
-export function latencyToPeriod(ms: number | null): number {
-  const clamped = Math.max(10, Math.min(1000, ms ?? 180));
-  const norm = Math.log10(clamped) / Math.log10(1000);
-  return Math.round((2.4 + norm * 6.4) * 100) / 100;
+export function forecastTrend(
+  predictedMs: number | null,
+  baselineMs: number | null,
+  futureMs: number | null,
+  anomaly = false,
+): "ok" | "warn" | "bad" {
+  if (anomaly) return "bad";
+  const target = futureMs ?? predictedMs;
+  if (target !== null && baselineMs !== null && baselineMs >= 15) {
+    if (target > baselineMs * 1.18 && target - baselineMs > 15) return "warn";
+  }
+  return "ok";
+}
+
+export function latencyToPeriod(
+  ms: number | null,
+  baselineMs: number | null = null,
+  futureMs: number | null = null,
+  anomaly = false,
+): number {
+  const clamped = Math.max(5, Math.min(800, ms ?? 180));
+  const norm = (Math.log10(clamped) - Math.log10(5)) / (Math.log10(800) - Math.log10(5));
+  let period = 1.1 + norm * 2.5;
+  const target = futureMs ?? ms;
+  if (target !== null && baselineMs !== null && baselineMs >= 15) {
+    const ratio = target / baselineMs;
+    if (ratio > 1.15 && target - baselineMs > 15) {
+      period *= Math.min(1.65, 1 + (ratio - 1.1) * 0.9);
+    } else if (ratio < 0.88 && baselineMs - target > 10) {
+      period *= 0.9;
+    }
+  }
+  if (anomaly) period = Math.max(period * 1.45, 5.4);
+  return Math.round(Math.max(1.0, Math.min(6.8, period)) * 100) / 100;
 }
 
 export function isLatencyAnomaly(actualMs: number | null, predictedMs: number | null): boolean {
@@ -304,7 +334,7 @@ export async function fetchLatencyForecast(
     }
 
     if (n.hub) {
-      out[n.name] = { predicted_ms: 0, baseline_ms: 0, ema_ms: 0, period_s: 3.0, anomaly: false, horizon: [] };
+      out[n.name] = { predicted_ms: 0, baseline_ms: 0, ema_ms: 0, period_s: 1.4, trend: "ok", anomaly: false, horizon: [] };
       metricsOut[n.name] = mBag;
       continue;
     }
@@ -322,12 +352,20 @@ export async function fetchLatencyForecast(
     const rttAnom = isLatencyAnomaly(n.rtt_ms, predicted);
     const mlFlag = Boolean(anomalyOut[n.name]?.flagged);
 
+    const isAnom = rttAnom || mlFlag;
+    const nearPts = horizon.slice(0, 3);
+    const futureMs = nearPts.length
+      ? Math.round((nearPts.reduce((s, pt) => s + pt.ms, 0) / nearPts.length) * 10) / 10
+      : null;
+    const trend = forecastTrend(predicted ?? rttEma, baseNow, futureMs, isAnom);
+
     out[n.name] = {
       predicted_ms: predicted,
       baseline_ms: baseNow,
       ema_ms: rttEma,
-      period_s: latencyToPeriod(predicted ?? rttEma),
-      anomaly: rttAnom || mlFlag,
+      period_s: latencyToPeriod(predicted ?? rttEma, baseNow, futureMs, isAnom),
+      trend,
+      anomaly: isAnom,
       horizon,
     };
     if (horizon.length > 0) {

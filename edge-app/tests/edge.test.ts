@@ -106,7 +106,11 @@ test("latency forecast blending, horizon decay, and anomaly detection", () => {
 
   const fast = latencyToPeriod(15);
   const slow = latencyToPeriod(250);
-  assert.ok(fast < slow && fast >= 2.4 && slow <= 9.0);
+  const warn = latencyToPeriod(200, 150, 220, false);
+  const anom = latencyToPeriod(200, 150, 220, true);
+  assert.ok(fast < slow && fast >= 1.0 && slow <= 3.7);
+  assert.ok(warn > latencyToPeriod(200, 200, 200, false));
+  assert.ok(anom > warn && anom <= 6.8);
 
   const now = 1_700_000_000_000;
   const horizon = buildHorizonSeries(now, 160, 190, [162, 165, 168, 170, 164, 160]);

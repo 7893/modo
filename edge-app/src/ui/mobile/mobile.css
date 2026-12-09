@@ -170,9 +170,9 @@ body {
 .arc-base.anomaly { stroke: var(--vermilion-bright) !important; opacity: 0.8; stroke-width: 1.5; }
 .arc-base.dimmed { opacity: 0.1; }
 .arc-base.active { stroke-width: 2; opacity: 0.95; }
-.arc-pulse { fill: none; stroke-width: 1.4; stroke-dasharray: 3 42; opacity: 0.78; animation: pulseFlow 4.2s linear infinite; pointer-events: none; }
+.arc-pulse { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 6 54; opacity: 0.85; animation: pulseFlow 2.8s linear infinite; pointer-events: none; }
 .arc-pulse.dimmed { opacity: 0.08; }
-@keyframes pulseFlow { from { stroke-dashoffset: 45; } to { stroke-dashoffset: 0; } }
+@keyframes pulseFlow { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
 .node-g { cursor: pointer; }
 .node-g.dimmed { opacity: 0.22; }
 .n-lbl { font-family: var(--mono); font-size: 10px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #070d0f; stroke-width: 3px; stroke-linejoin: round; }

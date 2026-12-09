@@ -315,8 +315,10 @@
       if (!isOff) {
         const pCls = ["arc-pulse"];
         if (isDim && !isAct) pCls.push("dimmed");
-        const pulse = svgEl("path", { d, class: pCls.join(" "), stroke: isAnom ? "#df6547" : n.color });
-        const period = (n.forecast && n.forecast.period_s) ? n.forecast.period_s : 4.2;
+        const trend = (n.forecast && n.forecast.trend) || (isAnom ? "bad" : "ok");
+        const pStroke = isAnom || trend === "bad" ? "#df6547" : (trend === "warn" ? "#eebf70" : n.color);
+        const pulse = svgEl("path", { d, class: pCls.join(" "), stroke: pStroke });
+        const period = (n.forecast && n.forecast.period_s) ? n.forecast.period_s : 2.8;
         pulse.style.animationDuration = period + "s";
         pulse.style.animationDelay = ((n.name.charCodeAt(n.name.length - 1) % 7) * -0.55) + "s";
         arcLayer.appendChild(pulse);

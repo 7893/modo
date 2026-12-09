@@ -209,16 +209,17 @@ body {
 
 .arc-pulse {
   fill: none;
-  stroke-width: 1.45;
-  stroke-dasharray: 3 42;
-  opacity: 0.78;
-  animation: pulseFlow 4.2s linear infinite;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-dasharray: 6 54;
+  opacity: 0.85;
+  animation: pulseFlow 2.8s linear infinite;
   pointer-events: none;
 }
 .arc-pulse.dimmed { opacity: 0.08; }
 
 @keyframes pulseFlow {
-  from { stroke-dashoffset: 45; }
+  from { stroke-dashoffset: 60; }
   to { stroke-dashoffset: 0; }
 }
 
