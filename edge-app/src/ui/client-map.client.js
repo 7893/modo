@@ -378,8 +378,6 @@
         grp.appendChild(lbl);
       }
 
-      grp.addEventListener("mouseenter", () => callbacks.onHover(n.name));
-      grp.addEventListener("mouseleave", () => callbacks.onHover(null));
       grp.addEventListener("click", (e) => { e.stopPropagation(); callbacks.onSelect(n.name); });
 
       nodeLayer.appendChild(grp);
