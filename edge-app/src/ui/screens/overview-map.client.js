@@ -131,86 +131,90 @@
     return view;
   }
 
-  /* Spread nearby nodes on an airy ellipse and place lightweight labels with zero overlap */
+  /* Spread nearby nodes on an airy ellipse and place tight, overlap-free labels */
   function layoutNodes(nodes, region, W, H, view) {
-    const proj = makeProjector(view, W, H);
-    const zoomed = region !== "all" && Boolean(VIEW_BOUNDS[region]);
-    const lblW = 36;
-    const lblH = 14;
-    const minY = 46;
-    const maxY = H - 24;
-    const minX = lblW / 2 + 8;
-    const maxX = W - lblW / 2 - 8;
-
+    const proj = makeProjector(view, W, H), zoomed = region !== "all" && Boolean(VIEW_BOUNDS[region]);
+    const compact = W < 560, lblW = compact ? 22 : 26, lblH = compact ? 10 : 11;
+    const minY = compact ? 9 : 18, maxY = H - (compact ? 11 : 20);
+    const minX = lblW / 2 + (compact ? 4 : 8), maxX = W - lblW / 2 - (compact ? 4 : 8);
+    const clusterR = compact ? 16 : 26;
     const raw = nodes.map((n) => {
       const [bx, by] = proj(n.lon, n.lat);
       return { n, bx, by, nx: bx, ny: by, lx: bx, ly: by, radial: null };
     });
 
-    // Cluster nearby dots (< 26px) and separate them on a spacious ellipse
     const visited = new Set();
     for (let i = 0; i < raw.length; i++) {
       if (visited.has(i)) continue;
       const cluster = [raw[i]];
       visited.add(i);
       for (let j = i + 1; j < raw.length; j++) {
-        if (visited.has(j)) continue;
-        if (Math.hypot(raw[j].bx - raw[i].bx, raw[j].by - raw[i].by) < 26) {
-          cluster.push(raw[j]);
-          visited.add(j);
+        if (!visited.has(j) && Math.hypot(raw[j].bx - raw[i].bx, raw[j].by - raw[i].by) < clusterR) {
+          cluster.push(raw[j]); visited.add(j);
         }
       }
       if (cluster.length > 1) {
         cluster.sort((a, b) => (a.n.hub ? -1 : b.n.hub ? 1 : a.n.name.localeCompare(b.n.name)));
-        const rx = Math.min(34, 18 + cluster.length * 4);
-        const ry = Math.min(42, 22 + cluster.length * 5);
+        const rx = compact ? Math.min(20, 10 + cluster.length * 2.2) : Math.min(34, 18 + cluster.length * 4);
+        const ry = compact ? Math.min(24, 12 + cluster.length * 2.6) : Math.min(42, 22 + cluster.length * 5);
+        const px = compact ? 15 : 24, pt = compact ? 15 : 28, pb = compact ? 16 : 26;
+        const cx = Math.max(px + rx, Math.min(W - px - rx, cluster.reduce((s, x) => s + x.bx, 0) / cluster.length));
+        const cy = Math.max(pt + ry, Math.min(H - pb - ry, cluster.reduce((s, x) => s + x.by, 0) / cluster.length));
         cluster.forEach((item, idx) => {
           const ang = -Math.PI / 2 + (idx / cluster.length) * Math.PI * 2;
-          item.nx = Math.max(20, Math.min(W - 20, Math.round((item.bx + Math.cos(ang) * rx) * 10) / 10));
-          item.ny = Math.max(46, Math.min(H - 26, Math.round((item.by + Math.sin(ang) * ry) * 10) / 10));
+          item.nx = Math.round((cx + Math.cos(ang) * rx) * 10) / 10;
+          item.ny = Math.round((cy + Math.sin(ang) * ry) * 10) / 10;
           item.radial = ang;
         });
+      } else {
+        raw[i].nx = Math.max(10, Math.min(W - 10, raw[i].bx));
+        raw[i].ny = Math.max(compact ? 14 : 24, Math.min(H - (compact ? 15 : 24), raw[i].by));
       }
     }
 
-    // Place compact frameless label closely outside each dot
-    for (const item of raw) {
-      const { nx, ny, radial } = item;
-      const dx = radial !== null ? Math.cos(radial) * 18 : 0;
-      const dy = radial !== null ? Math.sin(radial) * 15 : -13;
-      item.lx = Math.max(minX, Math.min(maxX, nx + dx));
-      item.ly = Math.max(minY, Math.min(maxY, ny + dy));
+    const slots = compact
+      ? [[0, -10.5], [15, -9], [-15, -9], [16.5, 0], [-16.5, 0], [15, 9], [-15, 9], [0, 10.5]]
+      : [[0, -11], [16.5, -9.5], [-16.5, -9.5], [18.5, 0], [-18.5, 0], [16.5, 9.5], [-16.5, 9.5], [0, 11]];
+    const active = raw.filter((item) => !zoomed || item.n.group === region), placed = [];
+    for (const item of active) {
+      const ang = item.radial !== null ? item.radial : -Math.PI / 2;
+      const pX = Math.cos(ang), pY = Math.sin(ang), boost = item.n.hub ? 1.25 : 1;
+      let best = { lx: item.nx, ly: item.ny }, bestScore = Infinity;
+      for (const [sx, sy] of slots) {
+        const lx = Math.max(minX, Math.min(maxX, item.nx + sx * boost));
+        const ly = Math.max(minY, Math.min(maxY, item.ny + sy * boost));
+        let pen = (1 - (sx * pX + sy * pY) / Math.hypot(sx, sy)) * 6 + Math.hypot(lx - item.nx, ly - item.ny) * 0.25;
+        for (const o of active) {
+          const gap = Math.hypot(Math.max(0, Math.abs(o.nx - lx) - lblW / 2), Math.max(0, Math.abs(o.ny - ly) - lblH / 2)) - (o.n.hub ? 7.5 : 5.6);
+          if (gap < 0) pen += 600 - gap * 80;
+        }
+        for (const p of placed) {
+          const ox = (lblW + 2.5) - Math.abs(lx - p.lx), oy = (lblH + 2) - Math.abs(ly - p.ly);
+          if (ox > 0 && oy > 0) pen += 1200 + ox * oy * 15;
+        }
+        if (pen < bestScore) { bestScore = pen; best = { lx, ly }; }
+      }
+      item.lx = best.lx; item.ly = best.ly; placed.push(item);
     }
 
-    // Resolve label-label overlaps in 2D
-    const active = raw.filter((item) => !zoomed || item.n.group === region);
-    for (let pass = 0; pass < 20; pass++) {
+    const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    for (let pass = 0; pass < 16; pass++) {
       let moved = false;
       for (let i = 0; i < active.length; i++) {
         for (let j = i + 1; j < active.length; j++) {
-          const a = active[i];
-          const b = active[j];
-          const ox = (lblW + 4) - Math.abs(a.lx - b.lx);
-          const oy = (lblH + 3) - Math.abs(a.ly - b.ly);
-          if (ox > 0 && oy > 0) {
-            const push = oy / 2 + 0.5;
-            if (a.ly <= b.ly) {
-              a.ly = Math.max(minY, a.ly - push);
-              b.ly = Math.min(maxY, b.ly + push);
-            } else {
-              a.ly = Math.min(maxY, a.ly + push);
-              b.ly = Math.max(minY, b.ly - push);
-            }
-            moved = true;
-          }
+          const a = active[i], b = active[j];
+          const ox = (lblW + 2) - Math.abs(a.lx - b.lx), oy = (lblH + 1.5) - Math.abs(a.ly - b.ly);
+          if (ox <= 0 || oy <= 0) continue;
+          const k = oy <= ox ? "ly" : "lx", lo = oy <= ox ? minY : minX, hi = oy <= ox ? maxY : maxX;
+          const p = (oy <= ox ? oy : ox) / 2 + 0.4, s = a[k] <= b[k] ? -1 : 1;
+          a[k] = cl(a[k] + s * p, lo, hi); b[k] = cl(b[k] - s * p, lo, hi);
+          moved = true;
         }
       }
       if (!moved) break;
     }
 
-    const pos = new Map();
-    for (const item of raw) pos.set(item.n.name, item);
-    return pos;
+    return new Map(raw.map((item) => [item.n.name, item]));
   }
 
   function measureSize() {
@@ -380,7 +384,7 @@
         else tSub.textContent = n.cpu_num !== null ? Math.round(n.cpu_num) + "%" : "--";
         grp.appendChild(tSub);
       } else {
-        const lbl = svgEl("text", { x: p.lx, y: p.ly + 4, "text-anchor": "middle", class: "n-lbl" });
+        const lbl = svgEl("text", { x: p.lx, y: p.ly + 3.5, "text-anchor": "middle", class: "n-lbl" });
         lbl.textContent = n.name;
         grp.appendChild(lbl);
       }
