@@ -153,8 +153,6 @@
 
     list.querySelectorAll(".s-row").forEach((el) => {
       const name = el.dataset.node;
-      el.addEventListener("mouseenter", () => { state.hoveredNode = name; syncInteraction(); });
-      el.addEventListener("mouseleave", () => { state.hoveredNode = null; syncInteraction(); });
       el.addEventListener("click", () => selectNode(state.selectedNode === name ? null : name));
     });
   }
