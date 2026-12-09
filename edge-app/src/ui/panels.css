@@ -96,9 +96,9 @@
   border-right: 1px solid var(--rule);
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  padding: 3px 8px;
+  font-size: clamp(11px, 0.8vw, 12.5px);
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
   cursor: pointer;
 }
 .mbtn:last-child, .rbtn:last-child { border-right: none; }
@@ -115,12 +115,12 @@
   top: 2px;
   right: 4px;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: rgba(9, 16, 18, 0.94);
   border: 1px solid var(--rule-strong);
-  padding: 2px 7px;
+  padding: 3px 8px;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.1s;

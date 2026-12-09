@@ -62,7 +62,7 @@
     svg.onmousemove = null;
     svg.onmouseleave = null;
 
-    const pad = { l: 42, r: 10, t: 10, b: 20 };
+    const pad = { l: 48, r: 10, t: 10, b: 22 };
     const cw = W - pad.l - pad.r;
     const ch = H - pad.t - pad.b;
 
@@ -73,7 +73,7 @@
       }
     }
     if (allPts.length === 0) {
-      svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 11 }, svg).textContent = "Awaiting samples...";
+      svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 12.5 }, svg).textContent = "Awaiting samples...";
       return;
     }
 
@@ -90,7 +90,7 @@
       const val = (maxVal * i) / 3;
       const y = yOf(val);
       svgEl("line", { x1: pad.l, y1: y.toFixed(1), x2: W - pad.r, y2: y.toFixed(1), stroke: "rgba(242,237,226,0.08)", "stroke-width": 0.7 }, svg);
-      svgEl("text", { x: pad.l - 5, y: (y + 3).toFixed(1), "text-anchor": "end", fill: "#768a86", "font-family": "var(--mono)", "font-size": 9.5 }, svg).textContent = opts.fmtY ? opts.fmtY(val) : Math.round(val);
+      svgEl("text", { x: pad.l - 5, y: (y + 3.5).toFixed(1), "text-anchor": "end", fill: "#768a86", "font-family": "var(--mono)", "font-size": 11 }, svg).textContent = opts.fmtY ? opts.fmtY(val) : Math.round(val);
     }
 
     const tickCount = Math.min(5, Math.max(2, Math.floor(cw / 95)));
@@ -100,7 +100,7 @@
       svgEl("text", {
         x: x.toFixed(1), y: H - 5,
         "text-anchor": i === 0 ? "start" : (i === tickCount - 1 ? "end" : "middle"),
-        fill: "#768a86", "font-family": "var(--mono)", "font-size": 9.5
+        fill: "#768a86", "font-family": "var(--mono)", "font-size": 11
       }, svg).textContent = opts.fmtX ? opts.fmtX(ts) : fmtClock(ts);
     }
 
