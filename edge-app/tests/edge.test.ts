@@ -71,6 +71,14 @@ test("canonical cache URLs strip busting query parameters", () => {
   assert.equal(normalizeHistoryRange("7D"), "7d");
   assert.equal(normalizeHistoryRange("invalid"), "24h");
   assert.equal(normalizeHistoryRange(null), "24h");
+  assert.equal(
+    canonicalCacheUrl("https://example.workers.dev/api/long-history.json?range=90d&x=1"),
+    "https://example.workers.dev/api/long-history.json?range=90d",
+  );
+  assert.equal(
+    canonicalCacheUrl("https://example.workers.dev/api/long-history.json?range=bogus"),
+    "https://example.workers.dev/api/long-history.json?range=30d",
+  );
 
   assert.equal(
     canonicalCacheUrl("https://modo.example/api/status.json?t=12345&foo=bar"),
@@ -172,7 +180,14 @@ test("dynamic region resolution and color assignment", () => {
 
 test("client JavaScript modules parse with valid syntax", () => {
   const uiDir = path.resolve(import.meta.dirname, "../src/ui");
-  for (const file of ["client-map.client.js", "client-chart.client.js", "client-app.client.js"]) {
+  for (const file of [
+    "client-map.client.js",
+    "client-chart.client.js",
+    "client-nodes.client.js",
+    "client-network.client.js",
+    "client-history.client.js",
+    "client-app.client.js",
+  ]) {
     const code = fs.readFileSync(path.join(uiDir, file), "utf8");
     assert.doesNotThrow(() => new vm.Script(code, { filename: file }));
   }

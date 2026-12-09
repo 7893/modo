@@ -1,8 +1,12 @@
 import baseCss from "./base.css";
 import panelsCss from "./panels.css";
+import screensCss from "./screens.css";
 import { WORLD_LANDMASSES } from "./map-data.ts";
 import mapClientJs from "./client-map.client.js";
 import chartClientJs from "./client-chart.client.js";
+import nodesClientJs from "./client-nodes.client.js";
+import networkClientJs from "./client-network.client.js";
+import historyClientJs from "./client-history.client.js";
 import appClientJs from "./client-app.client.js";
 
 const LANDMASSES_JSON = JSON.stringify(WORLD_LANDMASSES).replace(/</g, "\\u003c");
@@ -17,7 +21,7 @@ export function renderDashboardHtml(nonce: string): string {
   <meta name="googlebot" content="noindex, nofollow">
   <meta name="bingbot" content="noindex, nofollow">
   <title>MODO · Node Status</title>
-  <style>${baseCss}\n${panelsCss}</style>
+  <style>${baseCss}\n${panelsCss}\n${screensCss}</style>
 </head>
 <body>
   <header class="masthead">
@@ -34,6 +38,14 @@ export function renderDashboardHtml(nonce: string): string {
       <span class="brand-title">MODO</span>
     </div>
 
+    <nav class="screen-nav" role="tablist" aria-label="Dashboard screens">
+      <button class="stab active" data-screen="overview" type="button">OVERVIEW</button>
+      <button class="stab" data-screen="live" type="button">LIVE</button>
+      <button class="stab" data-screen="nodes" type="button">NODES</button>
+      <button class="stab" data-screen="network" type="button">NETWORK</button>
+      <button class="stab" data-screen="history" type="button">HISTORY</button>
+    </nav>
+
     <div class="status-strip">
       <span class="stat-item"><span class="pip" id="head-pip"></span><span class="stat-k">Nodes</span><span class="stat-v cel" id="head-online">--</span></span>
       <span class="stat-item"><span class="stat-k">Logs</span><span class="stat-v" id="head-logs">--</span></span>
@@ -45,7 +57,8 @@ export function renderDashboardHtml(nonce: string): string {
   </header>
 
   <main class="workspace">
-    <section class="stage">
+    <!-- Screen 1: Full-Viewport Overview Map -->
+    <section class="screen-view active" id="screen-overview" aria-label="Global node map">
       <div class="map-plate">
         <div class="plate-bar">
           <div class="plate-caption">
@@ -60,51 +73,141 @@ export function renderDashboardHtml(nonce: string): string {
             <button class="ftab" data-filter="US" type="button">US</button>
           </div>
         </div>
-
         <div class="map-canvas">
           <svg id="node-map-svg" role="img" aria-label="MODO Node Map"></svg>
         </div>
+        <div class="map-hud" id="map-hud"></div>
       </div>
+    </section>
 
+    <!-- Screen 2: Live Per-VM Lanes Chart + Horizontal Node Matrix -->
+    <section class="screen-view" id="screen-live" aria-label="Live metrics and node matrix">
+      <div class="chart-panel">
+        <div class="chart-head">
+          <div class="chart-head-top">
+            <div class="chart-left">
+              <button class="back-btn" id="back-fleet" type="button">← ALL</button>
+              <span class="chart-title" id="chart-title">Latency &amp; +6h Forecast</span>
+            </div>
+            <span class="fc-pill" id="fc-pill">BASELINE +6H</span>
+          </div>
+          <div class="chart-controls">
+            <div class="metric-switch" role="tablist" aria-label="Time range">
+              <button class="rbtn active" data-range="24h" type="button">24H</button>
+              <button class="rbtn" data-range="7d" type="button">7D</button>
+            </div>
+            <div class="metric-switch" role="tablist" aria-label="Trend metric">
+              <button class="mbtn" data-metric="net" type="button">NET</button>
+              <button class="mbtn" data-metric="cpu" type="button">CPU</button>
+              <button class="mbtn" data-metric="mem" type="button">MEM</button>
+              <button class="mbtn active" data-metric="rtt" type="button">RTT</button>
+            </div>
+          </div>
+          <div class="chart-inline-stats" id="chart-stats">--</div>
+        </div>
+        <div class="chart-stage" id="chart-stage">
+          <svg id="trend-svg"></svg>
+          <div class="chart-hover-box" id="chart-hover"></div>
+        </div>
+      </div>
       <section class="sidebar bottom-deck" aria-label="Node status matrix">
         <div class="matrix-wrap" id="side-list"></div>
       </section>
     </section>
 
-    <aside class="chart-panel">
-      <div class="chart-head">
-        <div class="chart-head-top">
-          <div class="chart-left">
-            <button class="back-btn" id="back-fleet" type="button">← ALL</button>
-            <span class="chart-title" id="chart-title">Latency &amp; +6h Forecast</span>
-          </div>
-          <span class="fc-pill" id="fc-pill">BASELINE +6H</span>
+    <!-- Screen 3: NODES Deep Host Diagnostics -->
+    <section class="screen-view" id="screen-nodes" aria-label="Host diagnostics">
+      <aside class="node-rail" id="node-rail"></aside>
+      <div class="node-detail">
+        <div class="host-banner" id="host-banner"></div>
+        <div class="diag-grid">
+          <article class="diag-card">
+            <div class="card-head"><span class="card-title">CPU &amp; LOAD</span><span class="card-meta" id="diag-cpu-meta">--</span></div>
+            <div class="card-body"><svg id="diag-cpu-svg"></svg></div>
+          </article>
+          <article class="diag-card">
+            <div class="card-head"><span class="card-title">MEMORY &amp; SWAP</span><span class="card-meta" id="diag-mem-meta">--</span></div>
+            <div class="card-body"><svg id="diag-mem-svg"></svg></div>
+          </article>
+          <article class="diag-card">
+            <div class="card-head"><span class="card-title">DISK CAPACITY &amp; I/O</span><span class="card-meta" id="diag-disk-meta">--</span></div>
+            <div class="card-body"><svg id="diag-disk-svg"></svg></div>
+          </article>
+          <article class="diag-card">
+            <div class="card-head"><span class="card-title">NETWORK &amp; SOCKETS</span><span class="card-meta" id="diag-net-meta">--</span></div>
+            <div class="card-body"><svg id="diag-net-svg"></svg></div>
+          </article>
         </div>
-        <div class="chart-controls">
-          <div class="metric-switch" role="tablist" aria-label="Time range">
-            <button class="rbtn active" data-range="24h" type="button">24H</button>
-            <button class="rbtn" data-range="7d" type="button">7D</button>
-          </div>
-          <div class="metric-switch" role="tablist" aria-label="Trend metric">
-            <button class="mbtn" data-metric="net" type="button">NET</button>
-            <button class="mbtn" data-metric="cpu" type="button">CPU</button>
-            <button class="mbtn" data-metric="mem" type="button">MEM</button>
-            <button class="mbtn active" data-metric="rtt" type="button">RTT</button>
-          </div>
+      </div>
+    </section>
+
+    <!-- Screen 4: NETWORK Quality & Cross-Region Links -->
+    <section class="screen-view" id="screen-network" aria-label="Network quality">
+      <div class="kpi-strip" id="net-kpi"></div>
+      <div class="net-grid">
+        <article class="diag-card">
+          <div class="card-head"><span class="card-title">CROSS-REGION RTT &amp; +6H FORECAST</span><span class="card-meta">BAR = LIVE · MARK = +6H EST</span></div>
+          <div class="card-body"><div class="rtt-list" id="net-rtt-list"></div></div>
+        </article>
+        <div class="net-right">
+          <article class="diag-card">
+            <div class="card-head"><span class="card-title">FLEET RX vs TX BANDWIDTH</span><span class="card-meta" id="net-bw-meta">--</span></div>
+            <div class="card-body"><svg id="net-bw-svg"></svg></div>
+          </article>
+          <article class="diag-card">
+            <div class="card-head"><span class="card-title">SOCKETS &amp; INTERFACE QUALITY</span><span class="card-meta">CLICK ROW TO INSPECT</span></div>
+            <div class="card-body">
+              <div class="net-table-wrap">
+                <table class="net-table">
+                  <thead><tr><th>NODE</th><th>REG</th><th>RX ↓</th><th>TX ↑</th><th>TCP</th><th>ERR/S</th><th>RTT</th></tr></thead>
+                  <tbody id="net-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </article>
         </div>
-        <div class="chart-inline-stats" id="chart-stats">--</div>
+      </div>
+    </section>
+
+    <!-- Screen 5: HISTORY Permanent Rollups & 90-Day SLA -->
+    <section class="screen-view" id="screen-history" aria-label="Long-term history and SLA">
+      <div class="hist-toolbar">
+        <div class="hist-controls">
+          <div class="metric-switch" role="tablist" aria-label="Long history range">
+            <button class="rbtn hrbtn" data-hrange="7d" type="button">7D</button>
+            <button class="rbtn hrbtn active" data-hrange="30d" type="button">30D</button>
+            <button class="rbtn hrbtn" data-hrange="90d" type="button">90D</button>
+            <button class="rbtn hrbtn" data-hrange="all" type="button">ALL</button>
+          </div>
+          <div class="metric-switch" role="tablist" aria-label="Long history metric">
+            <button class="mbtn hmbtn active" data-hmetric="rtt" type="button">RTT</button>
+            <button class="mbtn hmbtn" data-hmetric="cpu" type="button">CPU</button>
+            <button class="mbtn hmbtn" data-hmetric="mem" type="button">MEM</button>
+            <button class="mbtn hmbtn" data-hmetric="disk" type="button">DISK</button>
+          </div>
+          <select class="node-select" id="hist-node-sel" aria-label="Filter node"><option value="ALL">ALL NODES</option></select>
+        </div>
+        <div class="hist-summary" id="hist-summary">Loading long-term rollups...</div>
       </div>
 
-      <div class="chart-stage" id="chart-stage">
-        <svg id="trend-svg"></svg>
-        <div class="chart-hover-box" id="chart-hover"></div>
-      </div>
-    </aside>
+      <article class="diag-card">
+        <div class="card-head"><span class="card-title">90-DAY DAILY AVAILABILITY (SLA)</span><span class="card-meta" id="sla-hover">HOVER CELL FOR DAILY STATS</span></div>
+        <div class="card-body"><div class="sla-wrap" id="sla-grid"></div></div>
+      </article>
+
+      <article class="diag-card">
+        <div class="card-head"><span class="card-title">LONG-TERM METRIC TREND</span><span class="card-meta" id="long-trend-meta">--</span></div>
+        <div class="card-body"><svg id="long-trend-svg"></svg></div>
+      </article>
+    </section>
   </main>
 
   <script nonce="${nonce}">window.__MODO_LANDMASSES__=${LANDMASSES_JSON};</script>
   <script nonce="${nonce}">${mapClientJs}</script>
   <script nonce="${nonce}">${chartClientJs}</script>
+  <script nonce="${nonce}">${nodesClientJs}</script>
+  <script nonce="${nonce}">${networkClientJs}</script>
+  <script nonce="${nonce}">${historyClientJs}</script>
   <script nonce="${nonce}">${appClientJs}</script>
 </body>
 </html>`;

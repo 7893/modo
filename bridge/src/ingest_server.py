@@ -6,13 +6,10 @@ import hmac
 import io
 import json
 import logging
-import math
 import os
-import re
 import signal
 import sys
 import threading
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -21,6 +18,16 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 from db import db_connection
+from ingest_rows import (
+    INSERT_TELEMETRY_SQL,
+    LOG_ACTIVE_WINDOW_SEC,
+    UPSERT_INVENTORY_SQL,
+    VM_NAME_RE,
+    LogActivityTracker,
+    NodeInventoryCache,
+    build_inventory_rows,
+    build_telemetry_rows,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -30,55 +37,25 @@ logging.basicConfig(
 logger = logging.getLogger("modo-ingest")
 
 MAX_BODY_BYTES = 2 * 1024 * 1024
-LOG_ACTIVE_WINDOW_SEC = 3600.0
-VM_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
-INSERT_TELEMETRY_SQL = """
-INSERT INTO vm_telemetry (
-    node_name, host_ip, region, cpu_usage_percent,
-    mem_total_bytes, mem_available_bytes, mem_usage_percent,
-    disk_usage_percent, net_in_bytes_sec, net_out_bytes_sec,
-    scrape_duration_ms, rtt_ms, status,
-    load1, uptime_s, disk_total_gb, disk_used_gb, logs_ok, log_events
-) VALUES (
-    %(node_name)s, %(host_ip)s, %(region)s, %(cpu_usage_percent)s,
-    %(mem_total_bytes)s, %(mem_available_bytes)s, %(mem_usage_percent)s,
-    %(disk_usage_percent)s, %(net_in_bytes_sec)s, %(net_out_bytes_sec)s,
-    %(scrape_duration_ms)s, %(rtt_ms)s, %(status)s,
-    %(load1)s, %(uptime_s)s, %(disk_total_gb)s, %(disk_used_gb)s,
-    %(logs_ok)s, %(log_events)s
-)
-"""
-
-
-def _finite_float(val: Any, default: float = 0.0) -> float:
-    try:
-        out = float(val)
-        return out if math.isfinite(out) else default
-    except (TypeError, ValueError):
-        return default
-
-
-def _clamp(val: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, val))
-
-
-def _nonneg_int(val: Any, default: int = 0) -> int:
-    try:
-        out = int(round(float(val)))
-        return out if out >= 0 else default
-    except (TypeError, ValueError):
-        return default
-
-
-def _optional_rtt(val: Any) -> int | None:
-    if val is None or val == "":
-        return None
-    try:
-        out = int(round(float(val)))
-        return out if 0 <= out <= 60_000 else None
-    except (TypeError, ValueError):
-        return None
+__all__ = [
+    "INSERT_TELEMETRY_SQL",
+    "LOG_ACTIVE_WINDOW_SEC",
+    "UPSERT_INVENTORY_SQL",
+    "VM_NAME_RE",
+    "LogActivityTracker",
+    "NodeInventoryCache",
+    "PayloadTooLargeError",
+    "build_inventory_rows",
+    "build_telemetry_rows",
+    "create_server",
+    "decode_body",
+    "insert_rows",
+    "load_ingest_token",
+    "load_region_map",
+    "parse_events",
+    "verify_bearer",
+]
 
 
 def load_region_map(config_path: str | None) -> dict[str, str]:
@@ -117,43 +94,6 @@ def verify_bearer(auth_header: str | None, expected_token: str) -> bool:
         return False
     provided = auth_header[len(prefix):].strip()
     return hmac.compare_digest(provided, expected_token)
-
-
-class LogActivityTracker:
-    """Thread-safe in-memory tracker of recent per-VM log activity."""
-
-    def __init__(self, active_window_sec: float = LOG_ACTIVE_WINDOW_SEC) -> None:
-        self._window = active_window_sec
-        self._lock = threading.Lock()
-        self._state: dict[str, tuple[float, int]] = {}
-
-    def _prune_locked(self, ts: float) -> None:
-        expired = [vm for vm, (seen_at, _) in self._state.items() if ts - seen_at > self._window]
-        for vm in expired:
-            del self._state[vm]
-
-    def record(self, vm: str, count: int, now: float | None = None) -> None:
-        ts = time.time() if now is None else now
-        with self._lock:
-            self._prune_locked(ts)
-            self._state[vm] = (ts, max(0, count))
-
-    def snapshot(self, vm: str, now: float | None = None) -> tuple[int, int]:
-        ts = time.time() if now is None else now
-        with self._lock:
-            entry = self._state.get(vm)
-        if not entry:
-            return (0, 0)
-        seen_at, count = entry
-        if ts - seen_at <= self._window and count > 0:
-            return (1, count)
-        return (0, 0)
-
-    def tracked_count(self, now: float | None = None) -> int:
-        ts = time.time() if now is None else now
-        with self._lock:
-            self._prune_locked(ts)
-            return len(self._state)
 
 
 class PayloadTooLargeError(ValueError):
@@ -198,63 +138,16 @@ def parse_events(raw_body: bytes) -> list[dict[str, Any]]:
         return events
 
 
-def build_telemetry_rows(
-    events: list[dict[str, Any]],
-    tracker: LogActivityTracker,
-    region_map: dict[str, str],
-    now: float | None = None,
-) -> list[dict[str, Any]]:
-    """Update log activity first, then normalize metrics events into SQL rows."""
-    ts = time.time() if now is None else now
-    metric_events: list[dict[str, Any]] = []
-    for ev in events:
-        vm = str(ev.get("vm", "")).strip().lower()
-        if not VM_NAME_RE.match(vm):
-            continue
-        source = str(ev.get("source", "")).strip().lower()
-        if source == "log_activity":
-            tracker.record(vm, _nonneg_int(ev.get("log_count"), 0), now=ts)
-        elif source == "metrics":
-            metric_events.append(ev)
-
-    rows: list[dict[str, Any]] = []
-    for ev in metric_events:
-        vm = str(ev.get("vm", "")).strip().lower()
-        logs_ok, log_events = tracker.snapshot(vm, now=ts)
-        rtt_ms = _optional_rtt(ev.get("rtt_ms"))
-        rows.append(
-            {
-                "node_name": vm,
-                "host_ip": "",
-                "region": region_map.get(vm, ""),
-                "cpu_usage_percent": round(_clamp(_finite_float(ev.get("cpu")), 0.0, 100.0), 2),
-                "mem_total_bytes": _nonneg_int(ev.get("mem_total_bytes"), 0),
-                "mem_available_bytes": _nonneg_int(ev.get("mem_avail_bytes"), 0),
-                "mem_usage_percent": round(_clamp(_finite_float(ev.get("mem")), 0.0, 100.0), 2),
-                "disk_usage_percent": round(_clamp(_finite_float(ev.get("disk")), 0.0, 100.0), 2),
-                "net_in_bytes_sec": _nonneg_int(ev.get("rx_bps"), 0),
-                "net_out_bytes_sec": _nonneg_int(ev.get("tx_bps"), 0),
-                "scrape_duration_ms": rtt_ms if rtt_ms is not None else 0,
-                "rtt_ms": rtt_ms,
-                "status": "ONLINE",
-                "load1": round(max(0.0, _finite_float(ev.get("load1"))), 2),
-                "uptime_s": _nonneg_int(ev.get("uptime_s"), 0),
-                "disk_total_gb": round(max(0.0, _finite_float(ev.get("disk_total_gb"))), 2),
-                "disk_used_gb": round(max(0.0, _finite_float(ev.get("disk_used_gb"))), 2),
-                "logs_ok": logs_ok,
-                "log_events": log_events,
-            }
-        )
-    return rows
-
-
-def insert_rows(rows: list[dict[str, Any]]) -> int:
-    """Bulk-insert normalized telemetry rows into MySQL."""
-    if not rows:
+def insert_rows(rows: list[dict[str, Any]], inv_rows: list[dict[str, Any]] | None = None) -> int:
+    """Bulk-insert normalized telemetry rows and optional inventory upserts into MySQL."""
+    if not rows and not inv_rows:
         return 0
     with db_connection() as conn:
         with conn.cursor() as cur:
-            cur.executemany(INSERT_TELEMETRY_SQL, rows)
+            if rows:
+                cur.executemany(INSERT_TELEMETRY_SQL, rows)
+            if inv_rows:
+                cur.executemany(UPSERT_INVENTORY_SQL, inv_rows)
     return len(rows)
 
 
@@ -267,6 +160,7 @@ def create_server(
 ) -> ThreadingHTTPServer:
     """Create the localhost ingest HTTP server."""
     tracker = LogActivityTracker()
+    inv_cache = NodeInventoryCache()
 
     class IngestHandler(BaseHTTPRequestHandler):
         timeout = 15
@@ -318,13 +212,14 @@ def create_server(
                 self._send_json(400, {"error": "invalid payload"})
                 return
             rows = build_telemetry_rows(events, tracker, region_map)
+            inv_rows = build_inventory_rows(events, inv_cache)
             try:
-                inserted = writer(rows)
+                inserted = writer(rows, inv_rows) if writer is insert_rows else writer(rows)
             except Exception as exc:
                 logger.error("MySQL batch insert failed: %s", exc)
                 self._send_json(503, {"error": "database unavailable"})
                 return
-            logger.info("Ingested %d telemetry rows (%d raw events)", inserted, len(events))
+            logger.info("Ingested %d telemetry rows (%d inv, %d raw)", inserted, len(inv_rows), len(events))
             self._send_json(200, {"ok": True, "inserted": inserted})
 
     server = ThreadingHTTPServer((bind, port), IngestHandler)

@@ -109,6 +109,10 @@ WITH recent AS (
         node_name, cpu_usage_percent, mem_usage_percent, disk_usage_percent,
         (net_in_bytes_sec + net_out_bytes_sec) AS net_bps,
         net_in_bytes_sec, COALESCE(load1, 0) AS load1, rtt_ms,
+        COALESCE(cpu_steal, 0) AS cpu_steal,
+        COALESCE(swap_pct, 0) AS swap_pct,
+        COALESCE(net_err_sec, 0) AS net_err_sec,
+        COALESCE(failed_units, 0) AS failed_units,
         ROW_NUMBER() OVER (PARTITION BY node_name ORDER BY id DESC) AS rn
     FROM vm_telemetry
     WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL 2 HOUR

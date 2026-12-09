@@ -23,8 +23,30 @@ CREATE TABLE IF NOT EXISTS vm_telemetry (
     disk_used_gb FLOAT DEFAULT NULL,
     logs_ok TINYINT DEFAULT NULL,
     log_events INT DEFAULT NULL,
+    cpu_iowait FLOAT DEFAULT NULL,
+    cpu_steal FLOAT DEFAULT NULL,
+    load5 FLOAT DEFAULT NULL,
+    load15 FLOAT DEFAULT NULL,
+    swap_pct FLOAT DEFAULT NULL,
+    tcp_conns INT DEFAULT NULL,
+    net_err_sec FLOAT DEFAULT NULL,
+    disk_read_bps BIGINT DEFAULT NULL,
+    disk_write_bps BIGINT DEFAULT NULL,
+    failed_units SMALLINT DEFAULT NULL,
     INDEX idx_node_time (node_name, recorded_at),
     INDEX idx_recorded_at (recorded_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS node_inventory (
+    node_name VARCHAR(32) NOT NULL PRIMARY KEY,
+    os_name VARCHAR(64) NOT NULL DEFAULT '',
+    kernel VARCHAR(64) NOT NULL DEFAULT '',
+    arch VARCHAR(32) NOT NULL DEFAULT '',
+    cpu_cores SMALLINT UNSIGNED DEFAULT NULL,
+    mem_total_bytes BIGINT DEFAULT NULL,
+    disk_total_gb FLOAT DEFAULT NULL,
+    boot_at TIMESTAMP NULL DEFAULT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS latency_forecast_train (

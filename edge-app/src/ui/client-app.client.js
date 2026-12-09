@@ -1,7 +1,8 @@
-/* MODO Dashboard State Controller, Horizontal Region Deck & 15s Live Polling */
+/* MODO 5-Screen State Controller, Live Polling & Screen Orchestrator */
 (function () {
   const POLL_SEC = 15;
   const HISTORY_EVERY_TICKS = 4;
+  const SCREENS = ["overview", "live", "nodes", "network", "history"];
   const GROUPS = [
     { key: "CN", label: "CHINA" },
     { key: "SG", label: "SINGAPORE" },
@@ -15,7 +16,9 @@
     historySamples: [],
     forecastMap: {},
     metricForecasts: {},
+    activeScreen: "overview",
     selectedNode: null,
+    detailNode: null,
     hoveredNode: null,
     activeRegion: "all",
     activeMetric: "rtt",
@@ -52,12 +55,9 @@
     const hub = nodes.find((n) => n.hub);
     const coordEl = document.getElementById("plate-coord");
     if (coordEl && nodes.length > 0) {
-      if (state.activeRegion === "all") {
-        coordEl.textContent = "135°W — 155°E · " + nodes.length + " NODES → " + (hub ? hub.name : "HUB");
-      } else {
-        const subCount = counts[state.activeRegion] ?? 0;
-        coordEl.textContent = state.activeRegion + " FOCUS · " + subCount + " NODES → " + (hub ? hub.name : "HUB");
-      }
+      coordEl.textContent = state.activeRegion === "all"
+        ? "135°W — 155°E · " + nodes.length + " NODES → " + (hub ? hub.name : "HUB")
+        : state.activeRegion + " FOCUS · " + (counts[state.activeRegion] ?? 0) + " NODES → " + (hub ? hub.name : "HUB");
     }
   }
 
@@ -70,18 +70,14 @@
 
     onlineEl.textContent = s.online + "/" + s.total;
     if (state.latestStatus.stale || s.online === 0) {
-      pip.className = "pip err";
-      onlineEl.className = "stat-v ver";
+      pip.className = "pip err"; onlineEl.className = "stat-v ver";
     } else if (s.online < s.total || s.anomalies > 0) {
-      pip.className = "pip warn";
-      onlineEl.className = "stat-v bra";
+      pip.className = "pip warn"; onlineEl.className = "stat-v bra";
     } else {
-      pip.className = "pip";
-      onlineEl.className = "stat-v cel";
+      pip.className = "pip"; onlineEl.className = "stat-v cel";
     }
 
     document.getElementById("head-logs").textContent = s.logs_ok + "/" + s.total;
-
     const rtts = nodes.filter((n) => !n.hub && n.rtt_ms !== null && n.rtt_ms > 0).map((n) => n.rtt_ms);
     const avgRtt = rtts.length ? Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length) : null;
     const rttEl = document.getElementById("head-rtt");
@@ -93,9 +89,33 @@
     document.getElementById("head-io").innerHTML =
       '<span class="stat-v cel">↓' + window.ModoChart.compactRate(sumRx) +
       '</span> <span class="stat-v bra">↑' + window.ModoChart.compactRate(sumTx) + "</span>";
-
     document.getElementById("head-sync").textContent =
       state.latestStatus.age_s !== null ? fmtAge(state.latestStatus.age_s) + " ago" : "waiting";
+  }
+
+  function renderMapHud() {
+    const hud = document.getElementById("map-hud");
+    if (!hud) return;
+    const nodes = (state.latestStatus && state.latestStatus.nodes) || [];
+    const n = state.selectedNode ? nodes.find((x) => x.name === state.selectedNode) : null;
+    if (!n) {
+      hud.classList.remove("show");
+      return;
+    }
+    const inv = n.inventory || {};
+    const rttTxt = n.hub ? "HUB" : (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--");
+    hud.innerHTML =
+      '<div class="map-hud-top"><span class="map-hud-name">' + esc(n.name) + '</span><span class="map-hud-city">' + esc(n.city) + "</span></div>" +
+      '<div class="map-hud-grid">' +
+        '<div><span class="map-hud-k">RTT</span><span class="map-hud-v">' + esc(rttTxt) + "</span></div>" +
+        '<div><span class="map-hud-k">CPU</span><span class="map-hud-v">' + (n.cpu_num !== null ? n.cpu_num.toFixed(1) + "%" : "--") + "</span></div>" +
+        '<div><span class="map-hud-k">MEM</span><span class="map-hud-v">' + (n.mem_num !== null ? n.mem_num.toFixed(1) + "%" : "--") + "</span></div>" +
+        '<div><span class="map-hud-k">DISK</span><span class="map-hud-v">' + (n.disk_num !== null ? n.disk_num.toFixed(1) + "%" : "--") + "</span></div>" +
+      "</div>" +
+      '<div class="map-hud-actions"><span>' + esc((inv.os_name || "UP " + n.uptime).slice(0, 32)) + '</span><button class="hud-btn" id="hud-inspect" type="button">INSPECT NODE →</button></div>';
+    hud.classList.add("show");
+    const btn = document.getElementById("hud-inspect");
+    if (btn) btn.addEventListener("click", () => inspectNode(n.name));
   }
 
   function renderSidebar() {
@@ -105,21 +125,14 @@
     const activeGroups = GROUPS
       .map((grp) => ({ grp, subset: nodes.filter((n) => n.group === grp.key) }))
       .filter((entry) => entry.subset.length > 0);
-
     const lvl = (p) => p >= 90 ? " err" : p >= 75 ? " warn" : "";
     const shortPct = (v) => v === null ? "--" : (v < 10 ? v.toFixed(1) : Math.round(v)) + "%";
 
     const labelsHtml =
       '<div class="m-labels">' +
-        '<div class="m-lbl-cell reg-spacer">REG</div>' +
-        '<div class="m-lbl-cell node-spacer">NODE</div>' +
-        '<div class="m-lbl-cell">CPU</div>' +
-        '<div class="m-lbl-cell">MEM</div>' +
-        '<div class="m-lbl-cell">DSK</div>' +
-        '<div class="m-lbl-cell">NET ↓</div>' +
-        '<div class="m-lbl-cell">NET ↑</div>' +
-        '<div class="m-lbl-cell">RTT</div>' +
-        '<div class="m-lbl-cell">LOG</div>' +
+        '<div class="m-lbl-cell reg-spacer">REG</div><div class="m-lbl-cell node-spacer">NODE</div>' +
+        '<div class="m-lbl-cell">CPU</div><div class="m-lbl-cell">MEM</div><div class="m-lbl-cell">DSK</div>' +
+        '<div class="m-lbl-cell">NET ↓</div><div class="m-lbl-cell">NET ↑</div><div class="m-lbl-cell">RTT</div><div class="m-lbl-cell">LOG</div>' +
       "</div>";
 
     let groupsHtml = "";
@@ -128,7 +141,6 @@
       const isDim = state.activeRegion !== "all" && grp.key !== state.activeRegion;
       const grpTitle = subset.length > 1 ? grp.key + " · " + grp.label : grp.key;
       let colsHtml = "";
-
       for (const n of subset) {
         const isOff = n.status !== "online";
         const isAct = state.selectedNode === n.name;
@@ -136,19 +148,13 @@
         const memPct = n.mem_num !== null ? Math.min(100, Math.max(0, n.mem_num)) : 0;
         const dskPct = n.disk_num !== null ? Math.min(100, Math.max(0, n.disk_num)) : 0;
         const isAnom = Boolean((n.forecast && n.forecast.anomaly) || (n.ml_anomaly && n.ml_anomaly.flagged));
-
-        let rttTxt = "--";
-        let rttCls = "off";
+        let rttTxt = "--", rttCls = "off";
         if (!isOff) {
           if (n.hub) { rttTxt = "HUB"; rttCls = "hub"; }
-          else if (n.rtt_ms !== null) {
-            rttTxt = Math.round(n.rtt_ms) + "ms";
-            rttCls = isAnom ? "anom" : (n.rtt_ms >= 210 ? "high" : "");
-          }
+          else if (n.rtt_ms !== null) { rttTxt = Math.round(n.rtt_ms) + "ms"; rttCls = isAnom ? "anom" : (n.rtt_ms >= 210 ? "high" : ""); }
         }
         const logTxt = n.log_status === "ok" ? (n.log_events > 0 ? n.log_events + "ev" : "ok") : (n.log_status === "offline" ? "off" : n.log_status);
         const dotCol = (isOff || isAnom) ? "#df6547" : n.color;
-
         colsHtml +=
           '<div class="m-col' + (isAct ? " active" : "") + (isOff ? " is-offline" : "") + '" data-node="' + esc(n.name) + '">' +
             '<div class="m-node-head"><span class="s-swatch" style="background:' + esc(dotCol) + '"></span><span class="s-code">' + esc(n.name) + "</span></div>" +
@@ -161,16 +167,13 @@
             '<div class="m-cell"><span class="s-log-sub ' + esc(n.log_status) + '">' + esc(logTxt) + "</span></div>" +
           "</div>";
       }
-
       groupsHtml +=
         '<div class="m-grp' + (isDim ? " dimmed" : "") + '" style="flex:' + subset.length + ' 1 0">' +
           '<div class="m-grp-head"><span>' + grpTitle + "</span><span>" + on + "/" + subset.length + "</span></div>" +
           '<div class="m-grp-cols" style="grid-template-columns:repeat(' + subset.length + ', minmax(0, 1fr))">' + colsHtml + "</div>" +
         "</div>";
     }
-
     container.innerHTML = labelsHtml + '<div class="m-groups">' + groupsHtml + "</div>";
-
     container.querySelectorAll(".m-col").forEach((el) => {
       const name = el.dataset.node;
       el.addEventListener("click", () => selectNode(state.selectedNode === name ? null : name));
@@ -187,8 +190,7 @@
     const focus = state.selectedNode;
 
     backBtn.classList.toggle("show", focus !== null);
-    const eng = state.latestStatus.forecast_engine === "heatwave-ml" ? "HEATWAVE ML +6H" : "BASELINE +6H";
-    fcPill.textContent = eng;
+    fcPill.textContent = state.latestStatus.forecast_engine === "heatwave-ml" ? "HEATWAVE ML +6H" : "BASELINE +6H";
     fcPill.classList.toggle("show", state.activeMetric !== "cpu");
 
     if (focus) {
@@ -199,8 +201,7 @@
         const mf = n.metric_forecasts || {};
         let rttPart = n.hub ? "<b>HUB</b>" : (n.rtt_ms !== null ? "<b>" + Math.round(n.rtt_ms) + "ms</b>" : "<b>--</b>");
         if (!n.hub && fc && fc.predicted_ms !== null) {
-          const pCls = fc.anomaly ? "warn" : "pred";
-          rttPart += ' (<span class="' + pCls + '">est. ' + Math.round(fc.predicted_ms) + "ms</span>)";
+          rttPart += ' (<span class="' + (fc.anomaly ? "warn" : "pred") + '">est. ' + Math.round(fc.predicted_ms) + "ms</span>)";
         }
         let extraEst = "";
         if (state.activeMetric === "net" && mf.net && mf.net.predicted !== null) {
@@ -208,14 +209,10 @@
         } else if (state.activeMetric === "mem" && mf.mem && mf.mem.predicted !== null) {
           extraEst = ' · <span class="pred">MEM est. ' + mf.mem.predicted.toFixed(1) + "%</span>";
         }
-        let anomPart = "";
-        if (n.ml_anomaly && n.ml_anomaly.flagged) {
-          const detail = n.ml_anomaly.summary ? " · " + esc(n.ml_anomaly.summary) : "";
-          anomPart = ' · <span class="warn">ML ANOMALY (' + n.ml_anomaly.score.toFixed(2) + detail + ")</span>";
-        }
+        const anomPart = (n.ml_anomaly && n.ml_anomaly.flagged)
+          ? ' · <span class="warn">ANOMALY (' + esc(n.ml_anomaly.summary || n.ml_anomaly.score.toFixed(2)) + ")</span>" : "";
         statsEl.innerHTML =
-          "RTT " + rttPart +
-          " · UP <b>" + esc(n.uptime) + "</b>" +
+          "RTT " + rttPart + " · UP <b>" + esc(n.uptime) + "</b>" +
           " · CPU <b>" + (n.cpu_num !== null ? n.cpu_num.toFixed(1) + "%" : "--") + "</b>" +
           " · MEM <b>" + (n.mem_num !== null ? n.mem_num.toFixed(1) + "%" : "--") + "</b>" +
           " · DSK <b>" + (n.disk_num !== null ? n.disk_num.toFixed(1) + "%" : "--") + "</b>" +
@@ -224,37 +221,58 @@
       }
     } else {
       const label = state.activeRegion === "all" ? nodes.length + " Nodes" : state.activeRegion + " Nodes";
-      const titles = {
-        net: "Bandwidth & +6h Forecast",
-        cpu: "CPU Usage",
-        mem: "Memory & +6h Forecast",
-        rtt: "Latency & +6h Forecast"
-      };
+      const titles = { net: "Bandwidth & +6h Forecast", cpu: "CPU Usage", mem: "Memory & +6h Forecast", rtt: "Latency & +6h Forecast" };
       titleEl.textContent = label + " · " + titles[state.activeMetric];
-      const rngTxt = state.activeRange.toUpperCase();
       const anomCnt = state.latestStatus.summary ? state.latestStatus.summary.anomalies : 0;
       const anomHint = anomCnt > 0 ? ' · <span class="warn">' + anomCnt + " anomaly</span>" : "";
-      statsEl.innerHTML =
-        "<b>" + state.historySamples.length + "</b> buckets · window <b>" + rngTxt + "</b>" + anomHint;
+      statsEl.innerHTML = "<b>" + state.historySamples.length + "</b> buckets · window <b>" + state.activeRange.toUpperCase() + "</b>" + anomHint;
     }
   }
 
-  function syncInteraction() {
-    window.ModoMap.renderMapNodes(state, {
-      onHover: () => {},
-      onSelect: (name) => selectNode(state.selectedNode === name ? null : name)
-    });
-    renderChartHeader();
-    window.ModoChart.drawChart(state, (name) => selectNode(state.selectedNode === name ? null : name));
-    document.querySelectorAll(".m-col").forEach((el) => {
-      el.classList.toggle("active", state.selectedNode === el.dataset.node);
-    });
+  function renderActiveScreen() {
+    if (!state.latestStatus) return;
+    if (state.activeScreen === "overview") {
+      window.ModoMap.renderMapNodes(state, {
+        onHover: () => {},
+        onSelect: (name) => selectNode(state.selectedNode === name ? null : name)
+      });
+      renderMapHud();
+    } else if (state.activeScreen === "live") {
+      renderSidebar();
+      renderChartHeader();
+      window.ModoChart.drawChart(state, (name) => selectNode(state.selectedNode === name ? null : name));
+    } else if (state.activeScreen === "nodes") {
+      window.ModoNodes.render(state, pickDetailNode);
+    } else if (state.activeScreen === "network") {
+      window.ModoNetwork.render(state, inspectNode);
+    } else if (state.activeScreen === "history") {
+      window.ModoHistory.render(state, inspectNode);
+    }
+  }
+
+  function pickDetailNode(name) {
+    state.detailNode = name;
+    renderActiveScreen();
+  }
+
+  function switchScreen(name) {
+    if (!SCREENS.includes(name)) return;
+    state.activeScreen = name;
+    document.querySelectorAll(".stab").forEach((b) => b.classList.toggle("active", b.dataset.screen === name));
+    document.querySelectorAll(".screen-view").forEach((sec) => sec.classList.toggle("active", sec.id === "screen-" + name));
+    requestAnimationFrame(() => renderActiveScreen());
+  }
+
+  function inspectNode(name) {
+    state.detailNode = name;
+    state.selectedNode = name;
+    switchScreen("nodes");
   }
 
   function selectNode(name) {
     state.selectedNode = name;
-    renderSidebar();
-    syncInteraction();
+    if (name) state.detailNode = name;
+    renderActiveScreen();
   }
 
   async function fetchAll(includeHistory) {
@@ -270,8 +288,7 @@
       if (seq !== fetchSeq) return;
 
       state.latestStatus = statusData;
-      const nextForecast = {};
-      const nextMetricFc = {};
+      const nextForecast = {}, nextMetricFc = {};
       if (statusData && Array.isArray(statusData.nodes)) {
         for (const n of statusData.nodes) {
           if (n.forecast) nextForecast[n.name] = n.forecast;
@@ -290,8 +307,7 @@
 
       updateFilterButtons();
       updateMasthead();
-      renderSidebar();
-      syncInteraction();
+      renderActiveScreen();
     } catch (err) {
       if (seq !== fetchSeq) return;
       console.error(err);
@@ -299,6 +315,10 @@
       document.getElementById("head-sync").textContent = "ERR";
     }
   }
+
+  document.querySelectorAll(".stab").forEach((btn) => {
+    btn.addEventListener("click", () => switchScreen(btn.dataset.screen));
+  });
 
   document.querySelectorAll(".ftab").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -309,42 +329,42 @@
       }
       document.querySelectorAll(".ftab").forEach((b) => b.classList.toggle("active", b === btn));
       updateFilterButtons();
-      renderSidebar();
-      syncInteraction();
+      renderActiveScreen();
     });
   });
 
-  document.querySelectorAll(".mbtn").forEach((btn) => {
+  document.querySelectorAll(".mbtn:not(.hmbtn)").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activeMetric = btn.dataset.metric;
-      document.querySelectorAll(".mbtn").forEach((b) => b.classList.toggle("active", b === btn));
-      renderChartHeader();
-      window.ModoChart.drawChart(state, (name) => selectNode(state.selectedNode === name ? null : name));
+      document.querySelectorAll(".mbtn:not(.hmbtn)").forEach((b) => b.classList.toggle("active", b === btn));
+      renderActiveScreen();
     });
   });
 
-  document.querySelectorAll(".rbtn").forEach((btn) => {
+  document.querySelectorAll(".rbtn:not(.hrbtn)").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (state.activeRange === btn.dataset.range) return;
       state.activeRange = btn.dataset.range;
-      document.querySelectorAll(".rbtn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".rbtn:not(.hrbtn)").forEach((b) => b.classList.toggle("active", b === btn));
       fetchAll(true);
     });
   });
 
   document.getElementById("back-fleet").addEventListener("click", () => selectNode(null));
   document.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
     if (e.key === "Escape" && state.selectedNode !== null) selectNode(null);
+    const idx = Number(e.key) - 1;
+    if (idx >= 0 && idx < SCREENS.length) switchScreen(SCREENS[idx]);
   });
 
   if (typeof ResizeObserver !== "undefined") {
     new ResizeObserver(() => {
-      if (state.historySamples.length > 0) {
-        window.ModoChart.drawChart(state, (name) => selectNode(state.selectedNode === name ? null : name));
-      }
-    }).observe(document.getElementById("chart-stage"));
+      if (state.latestStatus && state.activeScreen !== "overview") renderActiveScreen();
+    }).observe(document.querySelector(".workspace"));
   }
 
+  window.ModoHistory.initControls(() => state, inspectNode);
   window.ModoMap.initMap(() => { if (state.selectedNode !== null) selectNode(null); });
   fetchAll(true);
 

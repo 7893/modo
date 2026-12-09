@@ -178,3 +178,29 @@ def test_decode_body_enforces_gzip_decompression_limit():
         assert False, "expected PayloadTooLargeError"
     except ingest_server.PayloadTooLargeError:
         pass
+
+
+def test_extended_metrics_and_inventory_cache():
+    tracker = ingest_server.LogActivityTracker()
+    cache = ingest_server.NodeInventoryCache(refresh_sec=600.0)
+    ev = [{
+        "vm": "node-us", "source": "metrics", "cpu": 18.5, "cpu_iowait": 1.2, "cpu_steal": 0.4,
+        "load1": 0.5, "load5": 0.45, "load15": 0.4, "mem": 42.0, "swap_pct": 3.5,
+        "mem_total_bytes": 4_000_000_000, "disk": 25.0, "disk_total_gb": 50.0,
+        "tcp_conns": 24, "net_err_sec": 0.1, "disk_read_bps": 4096, "disk_write_bps": 8192,
+        "failed_units": 0, "uptime_s": 3600, "os": "Ubuntu 24.04", "kernel": "6.8.0", "arch": "aarch64", "cores": 4,
+    }]
+    rows = ingest_server.build_telemetry_rows(ev, tracker, {"node-us": "us-ashburn"}, now=2000.0)
+    assert rows[0]["cpu_iowait"] == 1.2
+    assert rows[0]["cpu_steal"] == 0.4
+    assert rows[0]["swap_pct"] == 3.5
+    assert rows[0]["tcp_conns"] == 24
+    assert rows[0]["disk_write_bps"] == 8192
+    assert rows[0]["failed_units"] == 0
+
+    inv1 = ingest_server.build_inventory_rows(ev, cache, now=2000.0)
+    assert len(inv1) == 1 and inv1[0]["cpu_cores"] == 4 and inv1[0]["arch"] == "aarch64"
+    # Second call within refresh window with same metadata is throttled
+    assert ingest_server.build_inventory_rows(ev, cache, now=2030.0) == []
+    # Call after refresh window emits again
+    assert len(ingest_server.build_inventory_rows(ev, cache, now=2700.0)) == 1

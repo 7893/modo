@@ -1,4 +1,5 @@
 import { fetchHistory, fetchLatestNodes, openDb } from "./db.ts";
+import { fetchLongHistory } from "./db-long.ts";
 import { fetchLatencyForecast } from "./forecast.ts";
 import {
   NO_STORE_CACHE_CONTROL,
@@ -6,6 +7,7 @@ import {
   generateCspNonce,
   isBotOrProbe,
   normalizeHistoryRange,
+  normalizeLongRange,
   plainError,
   robotsResponse,
   securityHeaders,
@@ -22,6 +24,7 @@ export interface Env {
 const STATUS_CACHE_TTL_S = 15;
 const HISTORY_24H_CACHE_TTL_S = 60;
 const HISTORY_7D_CACHE_TTL_S = 300;
+const LONG_HISTORY_CACHE_TTL_S = 300;
 
 async function cachedJson(
   cacheUrl: string,
@@ -93,6 +96,15 @@ async function handleHistory(env: Env, range: "24h" | "7d"): Promise<unknown> {
   }
 }
 
+async function handleLongHistory(env: Env, range: "7d" | "30d" | "90d" | "all"): Promise<unknown> {
+  const conn = await openDb(env.MODO_DB);
+  try {
+    return await fetchLongHistory(conn, range);
+  } finally {
+    await conn.end().catch(() => {});
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -128,6 +140,11 @@ export default {
         const range = normalizeHistoryRange(url.searchParams.get("range"));
         const ttl = range === "7d" ? HISTORY_7D_CACHE_TTL_S : HISTORY_24H_CACHE_TTL_S;
         return await cachedJson(canonicalCacheUrl(request.url), ctx, ttl, () => handleHistory(env, range));
+      }
+
+      if (path === "/api/long-history.json") {
+        const range = normalizeLongRange(url.searchParams.get("range"));
+        return await cachedJson(canonicalCacheUrl(request.url), ctx, LONG_HISTORY_CACHE_TTL_S, () => handleLongHistory(env, range));
       }
 
       return plainError(404, "Not Found\n");

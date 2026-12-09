@@ -7,11 +7,21 @@ export function normalizeHistoryRange(raw: string | null): "24h" | "7d" {
   return (raw || "24h").toLowerCase() === "7d" ? "7d" : "24h";
 }
 
+export function normalizeLongRange(raw: string | null): "7d" | "30d" | "90d" | "all" {
+  const v = (raw || "30d").toLowerCase();
+  if (v === "7d" || v === "90d" || v === "all") return v;
+  return "30d";
+}
+
 export function canonicalCacheUrl(requestUrl: string): string {
   const url = new URL(requestUrl);
   if (url.pathname === "/api/history.json") {
     const range = normalizeHistoryRange(url.searchParams.get("range"));
     return `${url.origin}/api/history.json?range=${range}`;
+  }
+  if (url.pathname === "/api/long-history.json") {
+    const range = normalizeLongRange(url.searchParams.get("range"));
+    return `${url.origin}/api/long-history.json?range=${range}`;
   }
   return `${url.origin}${url.pathname}`;
 }

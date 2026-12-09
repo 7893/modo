@@ -1,22 +1,13 @@
 """HeatWave AutoML batch forecast (RTT/NET/MEM) and multi-metric anomaly precomputation."""
 from __future__ import annotations
 
-import json
-import logging
-import math
-import time
+import json, logging, math, time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from ml_sql import (
-    AGGREGATE_ANOM_TRAIN_SQL,
-    AGGREGATE_METRIC_TRAIN_SQL,
-    DDL_STATEMENTS,
-    LATEST_NODE_SNAPSHOT_SQL,
-    PRED_IN_ANOM_DDL,
-    PRED_IN_MEM_DDL,
-    PRED_IN_NET_DDL,
-    PRED_IN_RTT_DDL,
+    AGGREGATE_ANOM_TRAIN_SQL, AGGREGATE_METRIC_TRAIN_SQL, DDL_STATEMENTS, LATEST_NODE_SNAPSHOT_SQL,
+    PRED_IN_ANOM_DDL, PRED_IN_MEM_DDL, PRED_IN_NET_DDL, PRED_IN_RTT_DDL,
 )
 
 logger = logging.getLogger("modo-maint")
@@ -237,17 +228,15 @@ def _lookup_base(exact, by_hour, by_node, node: str, dow: int, hour: int) -> flo
 
 def summarize_deviations(snap: dict[str, Any], b_rtt: float | None, b_net: float | None, b_mem: float | None) -> str:
     notes: list[str] = []
-    rtt = snap.get("rtt_ms")
-    if rtt and b_rtt and b_rtt > 0 and rtt > b_rtt * 1.35 and (rtt - b_rtt) > 20:
-        notes.append(f"RTT +{int((rtt / b_rtt - 1) * 100)}%")
-    net = float(snap.get("net_bps") or 0)
-    if b_net and b_net > 10_000 and net > b_net * 2.5:
-        notes.append(f"NET {net / b_net:.1f}x")
-    mem = float(snap.get("mem_usage_percent") or 0)
-    if b_mem and (mem - b_mem) >= 12:
-        notes.append(f"MEM +{int(mem - b_mem)}%")
-    if float(snap.get("cpu_usage_percent") or 0) >= 85:
-        notes.append(f"CPU {int(float(snap['cpu_usage_percent']))}%")
+    rtt, net, mem = snap.get("rtt_ms"), float(snap.get("net_bps") or 0), float(snap.get("mem_usage_percent") or 0)
+    if rtt and b_rtt and b_rtt > 0 and rtt > b_rtt * 1.35 and (rtt - b_rtt) > 20: notes.append(f"RTT +{int((rtt / b_rtt - 1) * 100)}%")
+    if b_net and b_net > 10_000 and net > b_net * 2.5: notes.append(f"NET {net / b_net:.1f}x")
+    if b_mem and (mem - b_mem) >= 12: notes.append(f"MEM +{int(mem - b_mem)}%")
+    if float(snap.get("cpu_usage_percent") or 0) >= 85: notes.append(f"CPU {int(float(snap['cpu_usage_percent']))}%")
+    if float(snap.get("cpu_steal") or 0) >= 15: notes.append(f"STEAL {int(float(snap['cpu_steal']))}%")
+    if float(snap.get("swap_pct") or 0) >= 50: notes.append(f"SWAP {int(float(snap['swap_pct']))}%")
+    if float(snap.get("net_err_sec") or 0) >= 5: notes.append("NET ERR")
+    if int(snap.get("failed_units") or 0) > 0: notes.append(f"{int(snap['failed_units'])} FAILED UNIT")
     return " · ".join(notes[:3]) or "Multi-metric drift"
 
 
@@ -376,7 +365,12 @@ def precompute_forecasts_and_anomalies(
                 anom_batch.append((nm, int(flagged), score, "heatwave-ml", summarize_deviations(s, b_rtt0, b_net0, b_mem0) if flagged else ""))
             else:
                 rtt_v, mem_v = float(s["rtt_ms"] or 0), float(s["mem_usage_percent"] or 0)
-                flagged = bool((b_rtt0 and rtt_v > b_rtt0 * 1.45 and (rtt_v - b_rtt0) > 25) or (b_mem0 and (mem_v - b_mem0) > 18 and mem_v > 80))
+                flagged = bool(
+                    (b_rtt0 and rtt_v > b_rtt0 * 1.45 and (rtt_v - b_rtt0) > 25)
+                    or (b_mem0 and (mem_v - b_mem0) > 18 and mem_v > 80)
+                    or float(s.get("cpu_steal") or 0) >= 20 or float(s.get("swap_pct") or 0) >= 60
+                    or float(s.get("net_err_sec") or 0) >= 5 or int(s.get("failed_units") or 0) > 0
+                )
                 anom_batch.append((nm, int(flagged), 0.8 if flagged else 0.05, "statistical-baseline", summarize_deviations(s, b_rtt0, b_net0, b_mem0) if flagged else ""))
 
         _replace_rows(

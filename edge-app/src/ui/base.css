@@ -103,21 +103,12 @@ body {
   opacity: 0.75;
 }
 
-/* Main Workspace: Left (Map + Horizontal Node Deck) | Right (Tall Trend Chart) */
+/* Main Workspace: 5-Screen Full-Viewport Deck */
 .workspace {
   min-height: 0;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--chart-w);
-  overflow: hidden;
-}
-
-.stage {
-  min-height: 0;
-  min-width: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) var(--deck-h);
-  border-right: 1px solid var(--rule);
+  display: block;
+  position: relative;
   overflow: hidden;
 }
 
