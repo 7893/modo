@@ -154,3 +154,36 @@ def test_ml_precompute_parsers_and_horizon_slots():
         {"Prediction": 0, "ml_results": '{"predictions": {"is_anomaly": 0}, "probabilities": {"normal": 0.96}}'}
     )
     assert flagged2 is False and score2 == 0.04
+
+
+def test_run_rollup_upserts_hourly_then_daily(monkeypatch):
+    calls = []
+
+    class FakeCursor:
+        def __init__(self):
+            self.rowcount = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, sql, params=None):
+            calls.append((sql.strip().splitlines()[0], params))
+            self.rowcount = 14
+
+    class FakeConn:
+        def cursor(self):
+            return FakeCursor()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(maintenance, "direct_connection", lambda read_timeout=180: FakeConn())
+    out = maintenance.run_rollup(lookback_hours=48, lookback_days=3)
+    assert out == {"hourly_affected": 14, "daily_affected": 14}
+    assert calls[0][0] == "INSERT INTO vm_telemetry_hourly ("
+    assert calls[0][1] == (48,)
+    assert calls[1][0] == "INSERT INTO vm_telemetry_daily ("
+    assert calls[1][1] == (3,)

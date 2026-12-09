@@ -87,3 +87,48 @@ CREATE TABLE IF NOT EXISTS modo_ml_anomalies (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (node_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS vm_telemetry_hourly (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    node_name VARCHAR(32) NOT NULL,
+    hour_bucket DATETIME NOT NULL,
+    sample_count INT NOT NULL,
+    online_count INT NOT NULL,
+    online_ratio DECIMAL(5,4) GENERATED ALWAYS AS (online_count / sample_count) STORED,
+    cpu_avg DECIMAL(5,2) DEFAULT NULL,
+    cpu_max DECIMAL(5,2) DEFAULT NULL,
+    cpu_min DECIMAL(5,2) DEFAULT NULL,
+    cpu_stddev DECIMAL(5,2) DEFAULT NULL,
+    mem_avg DECIMAL(5,2) DEFAULT NULL,
+    mem_max DECIMAL(5,2) DEFAULT NULL,
+    disk_avg DECIMAL(5,2) DEFAULT NULL,
+    disk_max DECIMAL(5,2) DEFAULT NULL,
+    latency_avg INT DEFAULT NULL,
+    latency_max INT DEFAULT NULL,
+    latency_p95 INT DEFAULT NULL,
+    cpu_distribution JSON DEFAULT NULL,
+    hourly_trend JSON DEFAULT NULL,
+    UNIQUE KEY uk_node_hour (node_name, hour_bucket),
+    INDEX idx_hour (hour_bucket)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS vm_telemetry_daily (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    node_name VARCHAR(32) NOT NULL,
+    day_bucket DATE NOT NULL,
+    sample_count INT NOT NULL,
+    online_ratio DECIMAL(5,4) DEFAULT NULL,
+    cpu_avg DECIMAL(5,2) DEFAULT NULL,
+    cpu_max DECIMAL(5,2) DEFAULT NULL,
+    cpu_p95 DECIMAL(5,2) DEFAULT NULL,
+    mem_avg DECIMAL(5,2) DEFAULT NULL,
+    mem_max DECIMAL(5,2) DEFAULT NULL,
+    disk_avg DECIMAL(5,2) DEFAULT NULL,
+    disk_max DECIMAL(5,2) DEFAULT NULL,
+    latency_avg INT DEFAULT NULL,
+    latency_max INT DEFAULT NULL,
+    anomaly_count INT DEFAULT 0,
+    daily_summary JSON DEFAULT NULL,
+    UNIQUE KEY uk_node_day (node_name, day_bucket),
+    INDEX idx_day (day_bucket)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

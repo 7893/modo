@@ -88,6 +88,103 @@ def prune_table_in_chunks(cur, table: str, days: int, chunk: int = 50_000) -> in
     return total
 
 
+ROLLUP_HOURLY_SQL = """
+INSERT INTO vm_telemetry_hourly (
+    node_name, hour_bucket, sample_count, online_count,
+    cpu_avg, cpu_max, cpu_min, cpu_stddev,
+    mem_avg, mem_max, disk_avg, disk_max,
+    latency_avg, latency_max
+)
+SELECT * FROM (
+    SELECT
+        node_name,
+        FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(recorded_at) / 3600) * 3600) AS hour_bucket,
+        COUNT(*) AS sample_count,
+        SUM(CASE WHEN status = 'ONLINE' THEN 1 ELSE 0 END) AS online_count,
+        ROUND(AVG(cpu_usage_percent), 2) AS cpu_avg,
+        ROUND(MAX(cpu_usage_percent), 2) AS cpu_max,
+        ROUND(MIN(cpu_usage_percent), 2) AS cpu_min,
+        ROUND(STDDEV_POP(cpu_usage_percent), 2) AS cpu_stddev,
+        ROUND(AVG(mem_usage_percent), 2) AS mem_avg,
+        ROUND(MAX(mem_usage_percent), 2) AS mem_max,
+        ROUND(AVG(disk_usage_percent), 2) AS disk_avg,
+        ROUND(MAX(disk_usage_percent), 2) AS disk_max,
+        ROUND(AVG(CASE WHEN rtt_ms IS NOT NULL AND rtt_ms >= 0 THEN rtt_ms END)) AS latency_avg,
+        MAX(CASE WHEN rtt_ms IS NOT NULL AND rtt_ms >= 0 THEN rtt_ms END) AS latency_max
+    FROM vm_telemetry
+    WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL %s HOUR
+      AND recorded_at < FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(UTC_TIMESTAMP()) / 3600) * 3600)
+    GROUP BY node_name, hour_bucket
+) AS nr
+ON DUPLICATE KEY UPDATE
+    sample_count = nr.sample_count,
+    online_count = nr.online_count,
+    cpu_avg = nr.cpu_avg,
+    cpu_max = nr.cpu_max,
+    cpu_min = nr.cpu_min,
+    cpu_stddev = nr.cpu_stddev,
+    mem_avg = nr.mem_avg,
+    mem_max = nr.mem_max,
+    disk_avg = nr.disk_avg,
+    disk_max = nr.disk_max,
+    latency_avg = nr.latency_avg,
+    latency_max = nr.latency_max
+"""
+
+ROLLUP_DAILY_SQL = """
+INSERT INTO vm_telemetry_daily (
+    node_name, day_bucket, sample_count, online_ratio,
+    cpu_avg, cpu_max, mem_avg, mem_max,
+    disk_avg, disk_max, latency_avg, latency_max
+)
+SELECT * FROM (
+    SELECT
+        node_name,
+        DATE(hour_bucket) AS day_bucket,
+        SUM(sample_count) AS sample_count,
+        ROUND(SUM(online_count) / NULLIF(SUM(sample_count), 0), 4) AS online_ratio,
+        ROUND(AVG(cpu_avg), 2) AS cpu_avg,
+        ROUND(MAX(cpu_max), 2) AS cpu_max,
+        ROUND(AVG(mem_avg), 2) AS mem_avg,
+        ROUND(MAX(mem_max), 2) AS mem_max,
+        ROUND(AVG(disk_avg), 2) AS disk_avg,
+        ROUND(MAX(disk_max), 2) AS disk_max,
+        ROUND(AVG(latency_avg)) AS latency_avg,
+        MAX(latency_max) AS latency_max
+    FROM vm_telemetry_hourly
+    WHERE hour_bucket >= DATE_SUB(UTC_DATE(), INTERVAL %s DAY)
+      AND hour_bucket < UTC_DATE()
+    GROUP BY node_name, DATE(hour_bucket)
+) AS nr
+ON DUPLICATE KEY UPDATE
+    sample_count = nr.sample_count,
+    online_ratio = nr.online_ratio,
+    cpu_avg = nr.cpu_avg,
+    cpu_max = nr.cpu_max,
+    mem_avg = nr.mem_avg,
+    mem_max = nr.mem_max,
+    disk_avg = nr.disk_avg,
+    disk_max = nr.disk_max,
+    latency_avg = nr.latency_avg,
+    latency_max = nr.latency_max
+"""
+
+
+def run_rollup(lookback_hours: int = 48, lookback_days: int = 3) -> dict[str, int]:
+    """Upsert completed UTC hours and days into permanent rollup tables."""
+    conn = direct_connection(read_timeout=180)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(ROLLUP_HOURLY_SQL, (lookback_hours,))
+            hourly_affected = cur.rowcount or 0
+            cur.execute(ROLLUP_DAILY_SQL, (lookback_days,))
+            daily_affected = cur.rowcount or 0
+        logger.info("Rolled up history (hourly_affected=%d, daily_affected=%d)", hourly_affected, daily_affected)
+        return {"hourly_affected": hourly_affected, "daily_affected": daily_affected}
+    finally:
+        conn.close()
+
+
 def run_prune(retention_days: int) -> dict[str, int]:
     """Prune expired rows from vm_telemetry."""
     conn = direct_connection(read_timeout=180)
@@ -191,17 +288,20 @@ def main() -> int:
     load_dotenv()
 
     parser = argparse.ArgumentParser(description="MODO MySQL maintenance and forecast refresh")
+    parser.add_argument("--rollup", action="store_true", help="Roll up completed hours/days into permanent history tables")
     parser.add_argument("--prune", action="store_true", help="Prune telemetry older than retention days")
     parser.add_argument("--refresh-forecast", action="store_true", help="Refresh baselines, retrain HeatWave ML & precompute")
     parser.add_argument("--precompute", action="store_true", help="Fast hourly precompute of RTT/NET/MEM forecasts & anomalies")
-    parser.add_argument("--all", action="store_true", help="Run prune, baseline refresh, ML retrain, and precompute")
+    parser.add_argument("--all", action="store_true", help="Run rollup, prune, baseline refresh, ML retrain, and precompute")
     parser.add_argument("--retention-days", type=int, default=int(os.getenv("RETENTION_DAYS", "60")))
     parser.add_argument("--lookback-days", type=int, default=30)
     args = parser.parse_args()
 
-    if not (args.prune or args.refresh_forecast or args.precompute or args.all):
-        parser.error("Specify --prune, --refresh-forecast, --precompute, or --all")
+    if not (args.rollup or args.prune or args.refresh_forecast or args.precompute or args.all):
+        parser.error("Specify --rollup, --prune, --refresh-forecast, --precompute, or --all")
 
+    if args.rollup or args.all:
+        run_rollup()
     if args.prune or args.all:
         run_prune(max(7, args.retention_days))
     if args.refresh_forecast or args.all:
