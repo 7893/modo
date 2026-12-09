@@ -26,7 +26,7 @@ export interface LongSeriesBucket {
 }
 
 export interface LongHistoryPayload {
-  range: "7d" | "30d" | "90d" | "all";
+  range: "30d" | "90d" | "all";
   peak_label: "P95" | "MAX";
   generated_at: number;
   days_axis: string[];
@@ -69,7 +69,7 @@ function buildDayAxis(numDays: number): string[] {
 
 export async function fetchLongHistory(
   conn: Connection,
-  range: "7d" | "30d" | "90d" | "all",
+  range: "30d" | "90d" | "all",
 ): Promise<LongHistoryPayload> {
   const daysAxis = buildDayAxis(90);
   const cutoff30 = daysAxis[Math.max(0, daysAxis.length - 30)];
@@ -150,11 +150,11 @@ export async function fetchLongHistory(
   }
 
   const byBucket = new Map<number, LongSeriesBucket>();
-  const peakLabel: "P95" | "MAX" = range === "7d" || range === "30d" ? "P95" : "MAX";
+  const peakLabel: "P95" | "MAX" = range === "30d" ? "P95" : "MAX";
 
-  if (range === "7d" || range === "30d") {
-    const days = range === "7d" ? 7 : 30;
-    const bucketSec = range === "7d" ? 7200 : 21600;
+  if (range === "30d") {
+    const days = 30;
+    const bucketSec = 21600;
     const [hourly] = await conn.query<HourlyRow[]>({
       sql: `
       SELECT

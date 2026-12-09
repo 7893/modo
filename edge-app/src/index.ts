@@ -96,7 +96,7 @@ async function handleHistory(env: Env, range: "24h" | "7d"): Promise<unknown> {
   }
 }
 
-async function handleLongHistory(env: Env, range: "7d" | "30d" | "90d" | "all"): Promise<unknown> {
+async function handleLongHistory(env: Env, range: "30d" | "90d" | "all"): Promise<unknown> {
   const conn = await openDb(env.MODO_DB);
   try {
     return await fetchLongHistory(conn, range);

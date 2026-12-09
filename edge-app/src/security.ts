@@ -7,9 +7,9 @@ export function normalizeHistoryRange(raw: string | null): "24h" | "7d" {
   return (raw || "24h").toLowerCase() === "7d" ? "7d" : "24h";
 }
 
-export function normalizeLongRange(raw: string | null): "7d" | "30d" | "90d" | "all" {
+export function normalizeLongRange(raw: string | null): "30d" | "90d" | "all" {
   const v = (raw || "30d").toLowerCase();
-  if (v === "7d" || v === "90d" || v === "all") return v;
+  if (v === "90d" || v === "all") return v;
   return "30d";
 }
 

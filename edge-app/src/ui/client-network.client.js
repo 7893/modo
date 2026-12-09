@@ -1,109 +1,185 @@
-/* MODO Screen 4 (NETWORK) Cross-Region RTT, RX/TX Split & Connection Quality */
+/* MODO Screen 4 (NETWORK) Regional Summary, Latency Jitter Range, RX/TX & TCP/ERR Trends */
 (function () {
-  function esc(s) {
-    return window.ModoMiniChart.esc(s);
+  const REGIONS = [
+    { key: "CN", label: "CHINA" },
+    { key: "SG", label: "SINGAPORE" },
+    { key: "JP", label: "JAPAN" },
+    { key: "US", label: "UNITED STATES" }
+  ];
+
+  let tcpMode = "tcp";
+
+  function esc(s) { return window.ModoMiniChart.esc(s); }
+  function fmtRate(v) { return window.ModoMiniChart.fmtRate(v); }
+
+  function percentile(sorted, p) {
+    if (!sorted.length) return null;
+    const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+    return sorted[idx];
   }
 
-  function fmtRate(v) {
-    return window.ModoMiniChart.fmtRate(v);
+  function computeRttStats(samples, nodeName) {
+    const vals = [];
+    for (const s of samples) {
+      const b = s.nodes && s.nodes[nodeName];
+      if (b && b.rtt !== null && b.rtt !== undefined && b.rtt > 0) vals.push(b.rtt);
+    }
+    if (!vals.length) return null;
+    vals.sort((a, b) => a - b);
+    const min = vals[0];
+    const max = vals[vals.length - 1];
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const p95 = percentile(vals, 95);
+    return { min, avg, p95, max, jitter: Math.max(0, p95 - min), count: vals.length };
   }
 
   function renderNetworkScreen(state, onInspectNode) {
     if (!state.latestStatus) return;
     const nodes = state.latestStatus.nodes || [];
-    const kpiEl = document.getElementById("net-kpi");
-    const rttListEl = document.getElementById("net-rtt-list");
-    const tblBody = document.getElementById("net-table-body");
-    if (!kpiEl || !rttListEl || !tblBody) return;
+    const samples = state.historySamples || [];
+    const regEl = document.getElementById("net-reg-strip");
+    const jitEl = document.getElementById("net-jitter-list");
+    if (!regEl || !jitEl) return;
 
-    const rttNodes = nodes.filter((n) => !n.hub && n.rtt_ms !== null && n.rtt_ms > 0);
-    const avgRtt = rttNodes.length ? Math.round(rttNodes.reduce((a, n) => a + n.rtt_ms, 0) / rttNodes.length) : null;
-    const worst = rttNodes.reduce((m, n) => (!m || n.rtt_ms > m.rtt_ms ? n : m), null);
-    const sumRx = nodes.reduce((a, n) => a + (n.rx_bps || 0), 0);
-    const sumTx = nodes.reduce((a, n) => a + (n.tx_bps || 0), 0);
-    const sumTcp = nodes.reduce((a, n) => a + (n.tcp_conns || 0), 0);
-    const sumErr = nodes.reduce((a, n) => a + (n.net_err_sec || 0), 0);
+    // 1. Top Strip: Regional Group Comparison Cards (CN / SG / JP / US)
+    const statsByNode = {};
+    for (const n of nodes) {
+      if (!n.hub) statsByNode[n.name] = computeRttStats(samples, n.name);
+    }
 
-    const regAvgs = ["CN", "SG", "JP", "US"].map((g) => {
-      const sub = rttNodes.filter((n) => n.group === g);
-      if (!sub.length) return null;
-      return g + " " + Math.round(sub.reduce((a, x) => a + x.rtt_ms, 0) / sub.length) + "ms";
-    }).filter(Boolean).join(" · ");
+    regEl.innerHTML = REGIONS.map((reg) => {
+      const sub = nodes.filter((n) => n.group === reg.key);
+      const on = sub.filter((n) => n.status === "online").length;
+      const rttStats = sub.map((n) => statsByNode[n.name]).filter(Boolean);
+      const regAvg = rttStats.length ? Math.round(rttStats.reduce((a, x) => a + x.avg, 0) / rttStats.length) : null;
+      const regP95 = rttStats.length ? Math.round(Math.max(...rttStats.map((x) => x.p95))) : null;
+      const regJit = rttStats.length ? Math.round(rttStats.reduce((a, x) => a + x.jitter, 0) / rttStats.length) : null;
+      const rx = sub.reduce((a, n) => a + (n.rx_bps || 0), 0);
+      const tx = sub.reduce((a, n) => a + (n.tx_bps || 0), 0);
+      const tcp = sub.reduce((a, n) => a + (n.tcp_conns || 0), 0);
+      const err = sub.reduce((a, n) => a + (n.net_err_sec || 0), 0);
+      return (
+        '<div class="reg-card">' +
+          '<div class="reg-card-top"><span class="reg-card-title">' + reg.key + " · " + reg.label + '</span><span class="reg-card-cnt">' + on + "/" + sub.length + " ON</span></div>" +
+          '<div class="reg-card-main">' +
+            '<span class="reg-rtt">' + (regAvg !== null ? regAvg + "ms" : "HUB") + "</span>" +
+            '<span class="reg-jit">' + (regP95 !== null ? "P95 " + regP95 + "ms · ±" + regJit + "ms" : "LOCAL REGION") + "</span>" +
+          "</div>" +
+          '<div class="reg-card-foot">' +
+            '<span class="c-cel">↓' + esc(fmtRate(rx)) + '</span>' +
+            '<span class="c-bra">↑' + esc(fmtRate(tx)) + "</span>" +
+            "<span>TCP <b>" + tcp + "</b></span>" +
+            '<span class="' + (err > 0 ? "c-ver" : "") + '">ERR ' + err.toFixed(1) + "/s</span>" +
+          "</div>" +
+        "</div>"
+      );
+    }).join("");
 
-    kpiEl.innerHTML =
-      '<div class="kpi-box"><div class="kpi-k">Fleet Avg RTT</div><div class="kpi-v" style="color:var(--celadon)">' + (avgRtt !== null ? avgRtt + " ms" : "--") + '</div><div class="kpi-sub">' + esc(regAvgs || "to hub") + "</div></div>" +
-      '<div class="kpi-box"><div class="kpi-k">Peak Link RTT</div><div class="kpi-v" style="color:var(--brass-bright)">' + (worst ? Math.round(worst.rtt_ms) + " ms" : "--") + '</div><div class="kpi-sub">' + (worst ? esc(worst.name + " · " + worst.city) : "--") + "</div></div>" +
-      '<div class="kpi-box"><div class="kpi-k">Aggregate RX ↓</div><div class="kpi-v" style="color:var(--celadon)">' + esc(fmtRate(sumRx)) + '</div><div class="kpi-sub">Inbound across ' + nodes.length + " nodes</div></div>" +
-      '<div class="kpi-box"><div class="kpi-k">Aggregate TX ↑</div><div class="kpi-v" style="color:var(--brass-bright)">' + esc(fmtRate(sumTx)) + '</div><div class="kpi-sub">Outbound across ' + nodes.length + " nodes</div></div>" +
-      '<div class="kpi-box"><div class="kpi-k">TCP Established</div><div class="kpi-v">' + sumTcp + '</div><div class="kpi-sub">Active fleet sockets</div></div>' +
-      '<div class="kpi-box"><div class="kpi-k">NIC Errors / Drops</div><div class="kpi-v" style="color:' + (sumErr > 0 ? "var(--vermilion-bright)" : "var(--celadon)") + '">' + sumErr.toFixed(2) + '/s</div><div class="kpi-sub">' + (sumErr > 0 ? "Check link quality" : "Clean interfaces") + "</div></div>";
+    // 2. Left Panel: Latency Stability & Jitter Range (Min — Avg — P95 — Max)
+    const rows = nodes
+      .filter((n) => !n.hub)
+      .map((n) => ({ node: n, st: statsByNode[n.name] }))
+      .sort((a, b) => ((b.st ? b.st.jitter : -1) - (a.st ? a.st.jitter : -1)) || ((b.st ? b.st.p95 : -1) - (a.st ? a.st.p95 : -1)));
 
-    // Left panel: sorted RTT vs +6h forecast bar list
-    const sortedRtt = nodes.slice().sort((a, b) => (b.rtt_ms ?? -1) - (a.rtt_ms ?? -1));
-    const maxRtt = Math.max(260, ...sortedRtt.map((n) => Math.max(n.rtt_ms || 0, (n.forecast && n.forecast.predicted_ms) || 0)));
-    let rttHtml = "";
-    for (const n of sortedRtt) {
-      const val = n.hub ? 0 : (n.rtt_ms ?? 0);
-      const fc = n.forecast && n.forecast.predicted_ms !== null ? n.forecast.predicted_ms : null;
-      const isAnom = Boolean(n.forecast && n.forecast.anomaly);
-      const pct = Math.min(100, (val / maxRtt) * 100);
-      const estPct = fc !== null ? Math.min(100, (fc / maxRtt) * 100) : null;
-      const cls = isAnom ? " anom" : (val >= 210 ? " high" : "");
-      rttHtml +=
-        '<div class="rtt-row" data-node="' + esc(n.name) + '">' +
-          '<span style="color:var(--ink);font-weight:600">' + esc(n.name) + "</span>" +
-          '<span style="color:var(--muted)">' + esc(n.group) + "</span>" +
-          '<div class="rtt-bar-track"><div class="rtt-bar-fill' + cls + '" style="width:' + pct.toFixed(1) + '%"></div>' +
-          (estPct !== null && !n.hub ? '<div class="rtt-est-mark" style="left:' + estPct.toFixed(1) + '%" title="+6h est ' + Math.round(fc) + 'ms"></div>' : "") + "</div>" +
-          '<span style="text-align:right;color:' + (isAnom ? "var(--vermilion-bright)" : (n.hub ? "var(--brass-bright)" : "var(--celadon)")) + '">' + (n.hub ? "HUB" : (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--")) + "</span>" +
-          '<span style="text-align:right;color:var(--muted)">' + (!n.hub && fc !== null ? "est " + Math.round(fc) : "--") + "</span>" +
+    const maxScale = Math.max(250, ...rows.map((r) => (r.st ? r.st.max : 0)));
+    const jitMeta = document.getElementById("net-jit-meta");
+    if (jitMeta) jitMeta.textContent = "WINDOW " + state.activeRange.toUpperCase() + " · SORTED BY JITTER (P95−MIN)";
+
+    let jitHtml = '<div class="jit-head"><span>NODE</span><span>REG</span><span>MIN ── AVG ── P95 ── MAX</span><span>AVG / P95</span><span>JITTER</span></div>';
+    for (const { node, st } of rows) {
+      if (!st) {
+        jitHtml +=
+          '<div class="jit-row" data-node="' + esc(node.name) + '">' +
+            '<span class="jit-nm">' + esc(node.name) + "</span>" +
+            '<span class="jit-reg">' + esc(node.group) + "</span>" +
+            '<div class="jit-track"></div><span class="jit-num">--</span><span class="jit-val">--</span>' +
+          "</div>";
+        continue;
+      }
+      const pMin = Math.min(100, (st.min / maxScale) * 100);
+      const pAvg = Math.min(100, (st.avg / maxScale) * 100);
+      const pP95 = Math.min(100, (st.p95 / maxScale) * 100);
+      const pMax = Math.min(100, (st.max / maxScale) * 100);
+      const jitCls = st.jitter >= 40 ? " bad" : (st.jitter >= 15 ? " warn" : "");
+      jitHtml +=
+        '<div class="jit-row" data-node="' + esc(node.name) + '" title="Min ' + Math.round(st.min) + "ms · Avg " + Math.round(st.avg) + "ms · P95 " + Math.round(st.p95) + "ms · Max " + Math.round(st.max) + 'ms">' +
+          '<span class="jit-nm">' + esc(node.name) + "</span>" +
+          '<span class="jit-reg">' + esc(node.group) + "</span>" +
+          '<div class="jit-track">' +
+            '<div class="jit-whisker" style="left:' + pMin.toFixed(1) + "%;width:" + Math.max(0.5, pMax - pMin).toFixed(1) + '%"></div>' +
+            '<div class="jit-core' + jitCls + '" style="left:' + pMin.toFixed(1) + "%;width:" + Math.max(1, pP95 - pMin).toFixed(1) + '%"></div>' +
+            '<div class="jit-dot" style="left:' + pAvg.toFixed(1) + '%"></div>' +
+            '<div class="jit-p95" style="left:' + pP95.toFixed(1) + '%"></div>' +
+          "</div>" +
+          '<span class="jit-num">' + Math.round(st.avg) + " / <b>" + Math.round(st.p95) + "</b>ms</span>" +
+          '<span class="jit-val' + jitCls + '">±' + Math.round(st.jitter) + "ms</span>" +
         "</div>";
     }
-    rttListEl.innerHTML = rttHtml;
-    rttListEl.querySelectorAll(".rtt-row").forEach((el) => {
+    jitEl.innerHTML = jitHtml;
+    jitEl.querySelectorAll(".jit-row").forEach((el) => {
       el.addEventListener("click", () => onInspectNode(el.dataset.node));
     });
 
-    // Right top: Aggregate RX vs TX chart over active history window
-    const samples = state.historySamples || [];
-    const rxPts = [];
-    const txPts = [];
+    const fmtTipX = state.activeRange === "7d"
+      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+      : null;
+
+    // 3. Right Top: Aggregate RX vs TX Bandwidth Split
+    const sumRx = nodes.reduce((a, n) => a + (n.rx_bps || 0), 0);
+    const sumTx = nodes.reduce((a, n) => a + (n.tx_bps || 0), 0);
+    const rxPts = [], txPts = [];
     for (const s of samples) {
       let rx = 0, tx = 0;
-      for (const b of Object.values(s.nodes || {})) {
-        rx += b.rx || 0;
-        tx += b.tx || 0;
-      }
+      for (const b of Object.values(s.nodes || {})) { rx += b.rx || 0; tx += b.tx || 0; }
       rxPts.push({ ts: s.ts, v: rx });
       txPts.push({ ts: s.ts, v: tx });
     }
     document.getElementById("net-bw-meta").innerHTML =
       '<span class="c-cel">↓ RX ' + esc(fmtRate(sumRx)) + '</span> · <span class="c-bra">↑ TX ' + esc(fmtRate(sumTx)) + "</span>";
-    const fmtTipX = state.activeRange === "7d"
-      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
-      : null;
     window.ModoMiniChart.drawMultiLine(document.getElementById("net-bw-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: rxPts },
       { label: "TX", color: "#eebf70", width: 1.4, points: txPts }
     ], { fmtY: (v) => fmtRate(v), fmtTipX });
 
-    // Right bottom: Per-node interface & connection table
-    const byTraffic = nodes.slice().sort((a, b) => (b.rx_bps + b.tx_bps) - (a.rx_bps + a.tx_bps));
-    tblBody.innerHTML = byTraffic.map((n) =>
-      '<tr data-node="' + esc(n.name) + '">' +
-        '<td style="color:var(--ink);font-weight:600">' + esc(n.name) + "</td>" +
-        "<td>" + esc(n.group) + "</td>" +
-        '<td style="color:var(--celadon)">' + esc(fmtRate(n.rx_bps)) + "</td>" +
-        '<td style="color:var(--brass-bright)">' + esc(fmtRate(n.tx_bps)) + "</td>" +
-        "<td>" + (n.tcp_conns !== null ? n.tcp_conns : "--") + "</td>" +
-        '<td style="color:' + ((n.net_err_sec || 0) > 0 ? "var(--vermilion-bright)" : "var(--muted)") + '">' + (n.net_err_sec !== null ? n.net_err_sec.toFixed(2) : "--") + "</td>" +
-        "<td>" + (n.hub ? "HUB" : (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--")) + "</td>" +
-      "</tr>"
-    ).join("");
-    tblBody.querySelectorAll("tr").forEach((tr) => {
-      tr.addEventListener("click", () => onInspectNode(tr.dataset.node));
+    // 4. Right Bottom: TCP Connections & NIC Error/Drop Trend
+    const tcpPts = [], errPts = [];
+    let errBuckets = 0, peakTcp = 0;
+    for (const s of samples) {
+      let tcpSum = 0, hasTcp = false, errSum = 0, hasErr = false;
+      for (const b of Object.values(s.nodes || {})) {
+        if (b.tcp !== null && b.tcp !== undefined) { tcpSum += b.tcp; hasTcp = true; }
+        if (b.err !== null && b.err !== undefined) { errSum += b.err; hasErr = true; }
+      }
+      if (hasTcp) { tcpPts.push({ ts: s.ts, v: tcpSum }); if (tcpSum > peakTcp) peakTcp = tcpSum; }
+      if (hasErr) { errPts.push({ ts: s.ts, v: errSum }); if (errSum > 0) errBuckets++; }
+    }
+    const curTcp = nodes.reduce((a, n) => a + (n.tcp_conns || 0), 0);
+    const curErr = nodes.reduce((a, n) => a + (n.net_err_sec || 0), 0);
+    const topTcp = nodes.slice().sort((a, b) => (b.tcp_conns || 0) - (a.tcp_conns || 0))[0];
+    document.getElementById("net-tcp-meta").innerHTML =
+      "TCP <b>" + curTcp + "</b> (peak " + Math.round(peakTcp) + (topTcp ? ", top " + esc(topTcp.name) + " " + (topTcp.tcp_conns || 0) : "") + ")" +
+      ' · ERR <b class="' + (curErr > 0 || errBuckets > 0 ? "c-ver" : "c-cel") + '">' + curErr.toFixed(2) + "/s</b> (" + errBuckets + " ev)";
+
+    if (tcpMode === "err") {
+      window.ModoMiniChart.drawMultiLine(document.getElementById("net-tcp-svg"), [
+        { label: "ERR/S", color: "#df6547", fill: true, points: errPts }
+      ], { fmtY: (v) => v.toFixed(2), fmtHover: (v) => v.toFixed(2) + "/s", fmtTipX });
+    } else {
+      window.ModoMiniChart.drawMultiLine(document.getElementById("net-tcp-svg"), [
+        { label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }
+      ], { fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " conn", fmtTipX });
+    }
+  }
+
+  function initControls(getState, onInspectNode) {
+    document.querySelectorAll(".ntbtn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tcpMode = btn.dataset.ntmode;
+        document.querySelectorAll(".ntbtn").forEach((b) => b.classList.toggle("active", b === btn));
+        renderNetworkScreen(getState(), onInspectNode);
+      });
     });
   }
 
-  window.ModoNetwork = { render: renderNetworkScreen };
+  window.ModoNetwork = { render: renderNetworkScreen, initControls };
 })();

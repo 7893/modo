@@ -154,13 +154,13 @@ export function renderDashboardHtml(nonce: string): string {
       </div>
     </section>
 
-    <!-- Screen 4: NETWORK Quality & Cross-Region Links -->
+    <!-- Screen 4: NETWORK Quality, Regional Breakdown & Link Stability -->
     <section class="screen-view" id="screen-network" aria-label="Network quality">
-      <div class="kpi-strip" id="net-kpi"></div>
+      <div class="reg-strip" id="net-reg-strip"></div>
       <div class="net-grid">
         <article class="diag-card">
-          <div class="card-head"><span class="card-title">CROSS-REGION RTT &amp; +6H FORECAST</span><span class="card-meta">BAR = LIVE · MARK = +6H EST</span></div>
-          <div class="card-body"><div class="rtt-list" id="net-rtt-list"></div></div>
+          <div class="card-head"><span class="card-title">LATENCY STABILITY &amp; JITTER RANGE</span><span class="card-meta" id="net-jit-meta">MIN — AVG — P95 — MAX</span></div>
+          <div class="card-body"><div class="jit-list" id="net-jitter-list"></div></div>
         </article>
         <div class="net-right">
           <article class="diag-card">
@@ -177,15 +177,17 @@ export function renderDashboardHtml(nonce: string): string {
             <div class="card-body"><svg id="net-bw-svg"></svg></div>
           </article>
           <article class="diag-card">
-            <div class="card-head"><span class="card-title">SOCKETS &amp; INTERFACE QUALITY</span><span class="card-meta">CLICK ROW TO INSPECT</span></div>
-            <div class="card-body">
-              <div class="net-table-wrap">
-                <table class="net-table">
-                  <thead><tr><th>NODE</th><th>REG</th><th>RX ↓</th><th>TX ↑</th><th>TCP</th><th>ERR/S</th><th>RTT</th></tr></thead>
-                  <tbody id="net-table-body"></tbody>
-                </table>
+            <div class="card-head">
+              <span class="card-title">TCP CONNECTIONS &amp; NIC ERRORS</span>
+              <div class="card-head-right">
+                <span class="card-meta" id="net-tcp-meta">--</span>
+                <div class="metric-switch" role="tablist" aria-label="Socket trend metric">
+                  <button class="mbtn ntbtn active" data-ntmode="tcp" type="button">TCP</button>
+                  <button class="mbtn ntbtn" data-ntmode="err" type="button">ERR</button>
+                </div>
               </div>
             </div>
+            <div class="card-body"><svg id="net-tcp-svg"></svg></div>
           </article>
         </div>
       </div>
@@ -196,7 +198,6 @@ export function renderDashboardHtml(nonce: string): string {
       <div class="hist-toolbar">
         <div class="hist-controls">
           <div class="metric-switch" role="tablist" aria-label="Long history range">
-            <button class="rbtn hrbtn" data-hrange="7d" type="button">7D</button>
             <button class="rbtn hrbtn active" data-hrange="30d" type="button">30D</button>
             <button class="rbtn hrbtn" data-hrange="90d" type="button">90D</button>
             <button class="rbtn hrbtn" data-hrange="all" type="button">ALL</button>

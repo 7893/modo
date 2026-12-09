@@ -333,10 +333,10 @@
     });
   });
 
-  document.querySelectorAll(".mbtn:not(.hmbtn)").forEach((btn) => {
+  document.querySelectorAll(".mbtn:not(.hmbtn):not(.ntbtn)").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activeMetric = btn.dataset.metric;
-      document.querySelectorAll(".mbtn:not(.hmbtn)").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".mbtn:not(.hmbtn):not(.ntbtn)").forEach((b) => b.classList.toggle("active", b === btn));
       renderActiveScreen();
     });
   });
@@ -364,6 +364,7 @@
     }).observe(document.querySelector(".workspace"));
   }
 
+  window.ModoNetwork.initControls(() => state, inspectNode);
   window.ModoHistory.initControls(() => state, inspectNode);
   window.ModoMap.initMap(() => { if (state.selectedNode !== null) selectNode(null); });
   fetchAll(true);
