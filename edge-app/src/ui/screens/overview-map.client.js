@@ -286,19 +286,11 @@
     const hubPos = layout.get(hub.name) || { nx: W * 0.22, ny: H * 0.35 };
     const focus = state.hoveredNode || state.selectedNode;
 
-    const longHaul = nodes
-      .filter((n) => {
-        if (n.hub || (zoomed && n.group !== region)) return false;
-        const p = layout.get(n.name);
-        return Boolean(p && Math.abs(p.nx - hubPos.nx) > W * 0.25);
-      })
-      .sort((a, b) => {
-        const pa = layout.get(a.name);
-        const pb = layout.get(b.name);
-        return (pa.ny - pb.ny) || (pb.nx - pa.nx) || a.name.localeCompare(b.name);
-      });
+    const peerNodes = nodes.filter((n) => !n.hub && (!zoomed || n.group === region) && layout.has(n.name));
+    const byY = (a, b) => (layout.get(a.name).ny - layout.get(b.name).ny) || (layout.get(b.name).nx - layout.get(a.name).nx) || a.name.localeCompare(b.name);
+    const longHaul = peerNodes.filter((n) => Math.abs(layout.get(n.name).nx - hubPos.nx) > W * 0.25).sort(byY);
     const fanRank = new Map(longHaul.map((n, idx) => [n.name, idx]));
-    let shortSeq = 0;
+    const shortRank = new Map(peerNodes.filter((n) => !fanRank.has(n.name)).sort(byY).map((n, idx) => [n.name, idx]));
 
     for (const n of nodes) {
       if (n.hub) continue;
@@ -306,7 +298,7 @@
       const p = layout.get(n.name);
       if (!p) continue;
       const idx = fanRank.has(n.name) ? fanRank.get(n.name) : -1;
-      const shortSign = idx < 0 ? (shortSeq++ % 2 === 0 ? 1 : -1) : 1;
+      const shortSign = idx < 0 ? ((shortRank.get(n.name) || 0) % 2 === 0 ? 1 : -1) : 1;
       const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, W, H, idx, idx >= 0 ? longHaul.length : 0, shortSign);
       const isOff = n.status !== "online";
       const isAnom = Boolean(n.forecast && n.forecast.anomaly);
