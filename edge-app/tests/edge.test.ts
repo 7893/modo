@@ -54,6 +54,9 @@ test("security headers and /robots.txt enforce strict isolation", async () => {
   const headers = securityHeaders("text/html; charset=utf-8", nonce);
   assert.equal(headers.get("Cache-Control"), NO_STORE_CACHE_CONTROL);
   assert.equal(headers.get("X-Frame-Options"), "DENY");
+  assert.equal(headers.get("Cross-Origin-Opener-Policy"), "same-origin");
+  assert.equal(headers.get("Cross-Origin-Resource-Policy"), "same-origin");
+  assert.equal(headers.get("X-Permitted-Cross-Domain-Policies"), "none");
   assert.equal(headers.get("TDM-Reservation"), "1");
   assert.match(headers.get("X-Robots-Tag") || "", /noai/);
   assert.equal(headers.get("Content-Security-Policy"), buildDocumentCsp(nonce));
@@ -121,9 +124,9 @@ test("HeatWave ML target validation and single-query batching", () => {
 
   const batch = buildMlBatchQuery(
     [
-      { name: "USA", hub: true, cpu_num: 1, mem_num: 10, rx_bps: 0 },
-      { name: "JPA", hub: false, cpu_num: 12.5, mem_num: 40, rx_bps: 2_500_000 },
-      { name: "SGA", hub: false, cpu_num: 5.0, mem_num: 30, rx_bps: 500_000 },
+      { name: "HUB-US", hub: true, cpu_num: 1, mem_num: 10, rx_bps: 0 },
+      { name: "NODE-JP", hub: false, cpu_num: 12.5, mem_num: 40, rx_bps: 2_500_000 },
+      { name: "NODE-SG", hub: false, cpu_num: 5.0, mem_num: 30, rx_bps: 500_000 },
     ],
     [
       { idx: 0, hour: 12, dow: 3 },

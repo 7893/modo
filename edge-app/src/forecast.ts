@@ -1,5 +1,5 @@
 import type { Connection, RowDataPacket } from "mysql2/promise";
-import type { TelemetryNode } from "./db.ts";
+import { QUERY_TIMEOUT_MS, type TelemetryNode } from "./db.ts";
 
 export interface ForecastPoint {
   h: number;
@@ -52,6 +52,7 @@ interface BatchPredRow extends RowDataPacket {
 export interface ForecastOptions {
   database?: string;
   mlSchema?: string;
+  enableMl?: boolean;
 }
 
 interface TimeSlot {
@@ -62,6 +63,9 @@ interface TimeSlot {
 
 const HORIZON_HOURS = [1, 2, 3, 4, 5, 6];
 const SQL_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const BASELINE_CACHE_TTL_MS = 300_000;
+
+let cachedTrainRows: { rows: BaselineRow[]; expiresAt: number } | null = null;
 
 export function resolveMlTarget(opts?: ForecastOptions): { mlSchema: string; trainTable: string } | null {
   const mlSchema = (opts?.mlSchema || "ML_SCHEMA_admin").trim() || "ML_SCHEMA_admin";
@@ -185,16 +189,20 @@ async function tryHeatwaveMl(
     const target = resolveMlTarget(opts);
     if (!target) return null;
 
-    const [stRows] = await conn.query<StatusRow[]>("SHOW GLOBAL STATUS LIKE 'rapid_ml_status'");
+    const [stRows] = await conn.query<StatusRow[]>({
+      sql: "SHOW GLOBAL STATUS LIKE 'rapid_ml_status'",
+      timeout: QUERY_TIMEOUT_MS,
+    });
     if (!stRows[0] || stRows[0].Value !== "ON") return null;
 
-    const [mRows] = await conn.query<ModelRow[]>(
-      `SELECT model_handle FROM \`${target.mlSchema}\`.MODEL_CATALOG
+    const [mRows] = await conn.query<ModelRow[]>({
+      sql: `SELECT model_handle FROM \`${target.mlSchema}\`.MODEL_CATALOG
        WHERE train_table_name = ?
          AND task = 'regression' AND model_type IS NOT NULL
        ORDER BY model_id DESC LIMIT 1`,
-      [target.trainTable],
-    );
+      values: [target.trainTable],
+      timeout: QUERY_TIMEOUT_MS,
+    });
     const handle = mRows[0]?.model_handle;
     if (!handle) return null;
 
@@ -205,7 +213,11 @@ async function tryHeatwaveMl(
     const batch = buildMlBatchQuery(nodes, slots, handle);
     if (!batch) return null;
 
-    const [pRows] = await conn.query<BatchPredRow[]>(batch.sql, batch.params);
+    const [pRows] = await conn.query<BatchPredRow[]>({
+      sql: batch.sql,
+      values: batch.params,
+      timeout: QUERY_TIMEOUT_MS,
+    });
     const result = new Map<string, (number | null)[]>();
     for (const row of pRows) {
       const name = String(row.node_name).toUpperCase();
@@ -230,18 +242,21 @@ export async function fetchLatencyForecast(
   opts?: ForecastOptions,
 ): Promise<ForecastPayload> {
   const nowMs = Date.now();
-  const [emaRows] = await conn.query<EmaRow[]>(`
+  const [emaRows] = await conn.query<EmaRow[]>({
+    sql: `
     SELECT UPPER(node_name) AS node_name, ROUND(AVG(rtt_ms), 1) AS ema_ms
     FROM vm_telemetry
     WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE
       AND status = 'ONLINE' AND rtt_ms IS NOT NULL AND rtt_ms > 0
     GROUP BY UPPER(node_name)
-  `);
+    `,
+    timeout: QUERY_TIMEOUT_MS,
+  });
   const emaMap = new Map(emaRows.map((r) => [String(r.node_name).toUpperCase(), Number(r.ema_ms)]));
 
-  const mlPreds = await tryHeatwaveMl(conn, nodes, nowMs, opts);
+  const mlPreds = opts?.enableMl ? await tryHeatwaveMl(conn, nodes, nowMs, opts) : null;
 
-  // Load trimmed-mean diurnal baseline from latency_forecast_train + recent 7d telemetry fallback
+  // Load trimmed-mean diurnal baseline from latency_forecast_train (cached 5m in-isolate)
   const slotMap = new Map<string, number>();
   const hourMap = new Map<string, number[]>();
   const nodeAvg = new Map<string, number[]>();
@@ -263,15 +278,25 @@ export async function fetchLatencyForecast(
     }
   };
 
-  try {
-    const [trainRows] = await conn.query<BaselineRow[]>(`
-      SELECT UPPER(node_name) AS node_name, hour_of_day, day_of_week, scrape_duration_ms AS base_ms
-      FROM latency_forecast_train
-      WHERE scrape_duration_ms > 0
-    `);
-    ingestBaseline(trainRows);
-  } catch {
-    // Table may not exist in fresh installs; live telemetry fallback below handles it.
+  if (cachedTrainRows && cachedTrainRows.expiresAt > nowMs) {
+    ingestBaseline(cachedTrainRows.rows);
+  } else {
+    try {
+      const [trainRows] = await conn.query<BaselineRow[]>({
+        sql: `
+        SELECT UPPER(node_name) AS node_name, hour_of_day, day_of_week, scrape_duration_ms AS base_ms
+        FROM latency_forecast_train
+        WHERE scrape_duration_ms > 0
+        `,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      if (trainRows.length > 0) {
+        cachedTrainRows = { rows: trainRows, expiresAt: nowMs + BASELINE_CACHE_TTL_MS };
+      }
+      ingestBaseline(trainRows);
+    } catch {
+      // Table may not exist in fresh installs; live fallback below handles it.
+    }
   }
 
   const missingNames = nodes
@@ -280,8 +305,8 @@ export async function fetchLatencyForecast(
 
   if (missingNames.length > 0) {
     const placeholders = missingNames.map(() => "?").join(",");
-    const [liveBaseRows] = await conn.query<BaselineRow[]>(
-      `
+    const [liveBaseRows] = await conn.query<BaselineRow[]>({
+      sql: `
       SELECT UPPER(node_name) AS node_name, HOUR(recorded_at) AS hour_of_day,
              DAYOFWEEK(recorded_at) AS day_of_week, ROUND(AVG(rtt_ms), 1) AS base_ms
       FROM vm_telemetry
@@ -290,8 +315,9 @@ export async function fetchLatencyForecast(
         AND status = 'ONLINE' AND rtt_ms IS NOT NULL AND rtt_ms > 0
       GROUP BY UPPER(node_name), HOUR(recorded_at), DAYOFWEEK(recorded_at)
       `,
-      missingNames,
-    );
+      values: missingNames,
+      timeout: QUERY_TIMEOUT_MS,
+    });
     ingestBaseline(liveBaseRows);
   }
 

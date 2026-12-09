@@ -8,6 +8,7 @@ PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 STATE_FILE="/var/run/vm-metrics.prev"
 TMP_FILE="/var/run/vm-metrics.prev.$$"
 PING_CFG="/etc/modo-ping.url"
+trap 'rm -f "$TMP_FILE"' EXIT HUP INT TERM
 
 NOW_S=$(date +%s)
 BOOT_S=$(sysctl -n kern.boottime | awk '{ gsub(/,/, "", $4); print $4 }')
@@ -47,7 +48,7 @@ MEM_TOTAL_B=$2
 MEM_AVAIL_B=$3
 
 # Root filesystem usage %, total GB, used GB
-DISK_OUT=$(df -k / | awk '
+DISK_OUT=$(df -Pk / | awk '
   NR == 2 {
     t = $2; u = $3; a = $4
     p = 0.0

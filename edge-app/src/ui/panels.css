@@ -215,3 +215,53 @@
 .s-log-sub { font-size: clamp(9.5px, 0.68vw, 10.8px); color: var(--muted); }
 .s-log-sub.quiet { color: var(--brass); }
 .s-log-sub.offline { color: var(--vermilion-bright); }
+
+/* Mobile & narrow viewport stacking (desktop > 960px remains viewport-locked) */
+@media (max-width: 960px) {
+  html, body {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  .masthead {
+    height: auto;
+    padding: 8px 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .status-strip {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  .stage {
+    display: grid;
+    grid-template-rows: clamp(280px, 46vh, 420px) clamp(190px, 28vh, 260px);
+    border-right: none;
+    border-bottom: 1px solid var(--rule);
+  }
+  .chart-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .sidebar { overflow: visible; }
+  .side-list {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  .s-row {
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+}

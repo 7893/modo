@@ -1,7 +1,9 @@
 """Lightweight localhost HTTP receiver bridging Vector batches into MySQL."""
 from __future__ import annotations
 
+import gzip
 import hmac
+import io
 import json
 import logging
 import math
@@ -154,6 +156,24 @@ class LogActivityTracker:
             return len(self._state)
 
 
+class PayloadTooLargeError(ValueError):
+    """Raised when an encoded or decompressed payload exceeds MAX_BODY_BYTES."""
+
+
+def decode_body(raw_body: bytes, content_encoding: str | None, max_bytes: int = MAX_BODY_BYTES) -> bytes:
+    """Decode optional gzip request bodies with a hard decompression ceiling."""
+    encoding = (content_encoding or "").strip().lower()
+    if not encoding or encoding == "identity":
+        return raw_body
+    if encoding != "gzip":
+        raise ValueError(f"unsupported content-encoding: {encoding}")
+    with gzip.GzipFile(fileobj=io.BytesIO(raw_body)) as gz:
+        out = gz.read(max_bytes + 1)
+    if len(out) > max_bytes:
+        raise PayloadTooLargeError("decompressed payload too large")
+    return out
+
+
 def parse_events(raw_body: bytes) -> list[dict[str, Any]]:
     """Decode a JSON array, JSON object, or NDJSON batch from Vector."""
     text = raw_body.decode("utf-8").strip()
@@ -249,6 +269,8 @@ def create_server(
     tracker = LogActivityTracker()
 
     class IngestHandler(BaseHTTPRequestHandler):
+        timeout = 15
+
         def log_message(self, fmt: str, *args: Any) -> None:
             logger.debug("%s - " + fmt, self.address_string(), *args)
 
@@ -273,6 +295,10 @@ def create_server(
             if not verify_bearer(self.headers.get("Authorization"), token):
                 self._send_json(401, {"error": "unauthorized"})
                 return
+            transfer_encoding = (self.headers.get("Transfer-Encoding") or "").lower()
+            if "chunked" in transfer_encoding:
+                self._send_json(411, {"error": "chunked transfer encoding not supported"})
+                return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
@@ -283,9 +309,13 @@ def create_server(
                 return
             raw = self.rfile.read(length) if length else b""
             try:
-                events = parse_events(raw)
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                self._send_json(400, {"error": "invalid json"})
+                decoded = decode_body(raw, self.headers.get("Content-Encoding"))
+                events = parse_events(decoded)
+            except PayloadTooLargeError:
+                self._send_json(413, {"error": "payload too large"})
+                return
+            except (UnicodeDecodeError, json.JSONDecodeError, OSError, EOFError, ValueError):
+                self._send_json(400, {"error": "invalid payload"})
                 return
             rows = build_telemetry_rows(events, tracker, region_map)
             try:

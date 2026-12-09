@@ -8,6 +8,7 @@ PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 STATE_FILE="/run/vm-metrics.prev"
 TMP_FILE="/run/vm-metrics.prev.$$"
 PING_CFG="/etc/modo-ping.url"
+trap 'rm -f "$TMP_FILE"' EXIT HUP INT TERM
 
 read -r UP_RAW _ < /proc/uptime
 UP_INT=${UP_RAW%.*}

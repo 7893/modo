@@ -68,6 +68,7 @@ interface BucketRow extends RowDataPacket {
 }
 
 const OFFLINE_AFTER_SEC = 120;
+export const QUERY_TIMEOUT_MS = 8_000;
 
 export function fmtUptime(sec: number | null): string {
   if (sec === null || !Number.isFinite(sec) || sec < 0) return "--";
@@ -103,8 +104,8 @@ export async function fetchLatestNodes(
   hubOverride?: string,
 ): Promise<{ nodes: TelemetryNode[]; minAgeS: number | null }> {
   const queryWindow = async (hours: number) => {
-    const [r] = await conn.query<LatestRow[]>(
-      `
+    const [r] = await conn.query<LatestRow[]>({
+      sql: `
       WITH recent AS (
         SELECT
           node_name, region, cpu_usage_percent, mem_usage_percent,
@@ -119,8 +120,9 @@ export async function fetchLatestNodes(
       )
       SELECT * FROM recent WHERE rn = 1 ORDER BY node_name ASC
       `,
-      [hours],
-    );
+      values: [hours],
+      timeout: QUERY_TIMEOUT_MS,
+    });
     return r;
   };
   let rows = await queryWindow(2);
@@ -182,8 +184,8 @@ export async function fetchHistory(conn: Connection, range: "24h" | "7d"): Promi
   const hours = range === "7d" ? 168 : 24;
   const bucketSec = range === "7d" ? 7200 : 900;
 
-  const [rows] = await conn.query<BucketRow[]>(
-    `
+  const [rows] = await conn.query<BucketRow[]>({
+    sql: `
     SELECT
       FLOOR(UNIX_TIMESTAMP(recorded_at) / ?) * ? AS bucket_s,
       UPPER(node_name) AS node_name,
@@ -198,8 +200,9 @@ export async function fetchHistory(conn: Connection, range: "24h" | "7d"): Promi
     GROUP BY bucket_s, UPPER(node_name)
     ORDER BY bucket_s ASC
     `,
-    [bucketSec, bucketSec, hours],
-  );
+    values: [bucketSec, bucketSec, hours],
+    timeout: QUERY_TIMEOUT_MS,
+  });
 
   const byBucket = new Map<number, HistorySample>();
   for (const r of rows) {

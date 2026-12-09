@@ -16,6 +16,7 @@ export interface Env {
   MODO_DB: Hyperdrive;
   TOPOLOGY_HUB_NODE?: string;
   MYSQL_ML_SCHEMA?: string;
+  ENABLE_HEATWAVE_ML?: string;
 }
 
 const STATUS_CACHE_TTL_S = 15;
@@ -59,6 +60,7 @@ async function handleStatus(env: Env): Promise<unknown> {
     const forecast = await fetchLatencyForecast(conn, nodes, {
       database: env.MODO_DB.database,
       mlSchema: env.MYSQL_ML_SCHEMA,
+      enableMl: (env.ENABLE_HEATWAVE_ML || "").trim().toLowerCase() === "true",
     });
     const online = nodes.filter((n) => n.status === "online").length;
     const logsOk = nodes.filter((n) => n.log_status === "ok").length;

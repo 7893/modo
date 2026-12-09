@@ -7,8 +7,8 @@ need MySQL or Docker to run unit tests.
 ## Least-Privilege Accounts
 
 1. **Intranet writer** (configured in the aggregator host `.env`, never exposed to the public
-   Internet): requires `INSERT` and `DELETE` on `modo_db.vm_telemetry`, plus
-   `TRUNCATE`/`INSERT` on `modo_db.latency_forecast_train`.
+   Internet): requires `INSERT` and `DELETE` on `modo_db.vm_telemetry` and
+   `modo_db.latency_forecast_train`.
 2. **Edge reader** (stored only inside Cloudflare Hyperdrive): requires read-only privileges:
    ```sql
    GRANT SELECT ON modo_db.* TO 'modo_worker'@'%';

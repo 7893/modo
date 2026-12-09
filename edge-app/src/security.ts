@@ -59,6 +59,9 @@ export function securityHeaders(contentType: string, nonce?: string): Headers {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
     "X-Robots-Tag": ROBOTS_TAG,
     "TDM-Reservation": "1",
   });

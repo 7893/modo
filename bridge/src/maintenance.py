@@ -127,15 +127,23 @@ def refresh_forecast_baseline(lookback_days: int = 30, train_ml: bool = True) ->
                 )
                 for r in rows
             ]
-            cur.execute("TRUNCATE TABLE latency_forecast_train")
-            cur.executemany(
-                """
-                INSERT INTO latency_forecast_train
-                (node_name, hour_of_day, day_of_week, cpu_usage_percent, mem_usage_percent, net_in_mb, scrape_duration_ms)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                """,
-                batch,
-            )
+            conn.autocommit(False)
+            try:
+                cur.execute("DELETE FROM latency_forecast_train")
+                cur.executemany(
+                    """
+                    INSERT INTO latency_forecast_train
+                    (node_name, hour_of_day, day_of_week, cpu_usage_percent, mem_usage_percent, net_in_mb, scrape_duration_ms)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    batch,
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.autocommit(True)
             logger.info("Refreshed latency_forecast_train with %d aggregated rows", len(batch))
 
             ml_trained = False

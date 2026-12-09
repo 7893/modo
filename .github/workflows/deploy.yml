@@ -6,12 +6,7 @@ on:
       deploy_edge:
         description: Deploy the Cloudflare Worker
         required: true
-        default: false
-        type: boolean
-      deploy_bridge:
-        description: Deploy the local Vector-to-MySQL bridge
-        required: true
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -37,17 +32,17 @@ jobs:
         working-directory: edge-app
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '26'
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: '12.28.0'
 
@@ -59,8 +54,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           HYPERDRIVE_ID: ${{ secrets.HYPERDRIVE_ID }}
-          TOPOLOGY_HUB_NODE: ${{ vars.TOPOLOGY_HUB_NODE }}
+          TOPOLOGY_HUB_NODE: ${{ secrets.TOPOLOGY_HUB_NODE }}
           MYSQL_ML_SCHEMA: ${{ vars.MYSQL_ML_SCHEMA }}
+          ENABLE_HEATWAVE_ML: ${{ vars.ENABLE_HEATWAVE_ML }}
         run: |
           set -euo pipefail
           if [ -z "${HYPERDRIVE_ID:-}" ]; then
@@ -84,49 +80,7 @@ jobs:
           if [ -n "${MYSQL_ML_SCHEMA:-}" ]; then
             deploy_args+=(--var "MYSQL_ML_SCHEMA:${MYSQL_ML_SCHEMA}")
           fi
-          pnpm exec wrangler "${deploy_args[@]}"
-
-  deploy-bridge:
-    name: Deploy Local Ingest Bridge
-    if: ${{ inputs.deploy_bridge }}
-    runs-on: ubuntu-latest
-    needs: ci
-    environment: production
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Sync Bridge Artifacts
-        env:
-          TARGET_HOST: ${{ secrets.DEPLOY_HOST }}
-          TARGET_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          TARGET_USER: ${{ secrets.DEPLOY_USER }}
-          TARGET_PATH: ${{ secrets.DEPLOY_PATH }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          TARGET_USER="${TARGET_USER:-ubuntu}"
-          TARGET_PATH="${TARGET_PATH:-/home/ubuntu/modo}"
-          if [ -z "$TARGET_HOST" ] || [ -z "$TARGET_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
-            echo "ERROR: DEPLOY_HOST, DEPLOY_SSH_KEY, and DEPLOY_KNOWN_HOSTS are required."
-            exit 1
+          if [ -n "${ENABLE_HEATWAVE_ML:-}" ]; then
+            deploy_args+=(--var "ENABLE_HEATWAVE_ML:${ENABLE_HEATWAVE_ML}")
           fi
-          mkdir -p ~/.ssh
-          printf '%s\n' "$TARGET_KEY" > ~/.ssh/id_deploy
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
-
-          rsync -az -e "ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes" \
-            --exclude='venv/' --exclude='__pycache__/' --exclude='.ingest_token' --exclude='config/nodes.json' \
-            bridge/ "${TARGET_USER}@${TARGET_HOST}:${TARGET_PATH}/bridge/"
-
-          ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "${TARGET_USER}@${TARGET_HOST}" bash -s -- "$TARGET_PATH" <<'REMOTE'
-            set -euo pipefail
-            target_path="$1"
-            "$target_path/bridge/venv/bin/pip" install -q -r "$target_path/bridge/requirements.txt"
-            sudo systemctl restart modo-ingest.service
-            sleep 2
-            curl -sf http://127.0.0.1:8120/health
-          REMOTE
+          pnpm exec wrangler "${deploy_args[@]}"

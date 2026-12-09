@@ -67,3 +67,60 @@ def test_run_prune_only_touches_vm_telemetry(monkeypatch):
     assert result == {"deleted_raw": 0}
     assert len(executed) == 1
     assert "`vm_telemetry`" in executed[0][0]
+
+
+def test_refresh_forecast_baseline_uses_atomic_transaction_and_rolls_back(monkeypatch):
+    events = []
+
+    class FakeCursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, sql, params=None):
+            events.append(("execute", sql.strip().splitlines()[0]))
+
+        def fetchall(self):
+            return [
+                {
+                    "node_name": "node-jp",
+                    "hour_of_day": 10,
+                    "day_of_week": 2,
+                    "cpu_usage_percent": 5.0,
+                    "mem_usage_percent": 30.0,
+                    "net_in_mb": 1.2,
+                    "latency_ms": 170,
+                }
+            ]
+
+        def executemany(self, sql, batch):
+            events.append(("executemany", len(batch)))
+            raise RuntimeError("simulated insert error")
+
+    class FakeConn:
+        def cursor(self):
+            return FakeCursor()
+
+        def autocommit(self, val):
+            events.append(("autocommit", val))
+
+        def commit(self):
+            events.append(("commit",))
+
+        def rollback(self):
+            events.append(("rollback",))
+
+        def close(self):
+            events.append(("close",))
+
+    monkeypatch.setattr(maintenance, "direct_connection", lambda read_timeout=600: FakeConn())
+    with pytest.raises(RuntimeError, match="simulated insert error"):
+        maintenance.refresh_forecast_baseline(lookback_days=7, train_ml=False)
+
+    assert ("autocommit", False) in events
+    assert ("execute", "DELETE FROM latency_forecast_train") in events
+    assert ("rollback",) in events
+    assert ("commit",) not in events
+    assert ("autocommit", True) in events

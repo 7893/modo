@@ -1,3 +1,4 @@
 # Optional local dev overrides (copy to .dev.vars; never commit .dev.vars)
-# TOPOLOGY_HUB_NODE=USA
+# TOPOLOGY_HUB_NODE=HUB-US
 # MYSQL_ML_SCHEMA=ML_SCHEMA_admin
+# ENABLE_HEATWAVE_ML=false
