@@ -9,14 +9,14 @@ const LANDMASSES_JSON = JSON.stringify(WORLD_LANDMASSES).replace(/</g, "\\u003c"
 
 export function renderDashboardHtml(nonce: string): string {
   return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <meta name="googlebot" content="noindex, nofollow">
   <meta name="bingbot" content="noindex, nofollow">
-  <title>MODO · 节点状态</title>
+  <title>MODO · Node Status</title>
   <style>${baseCss}\n${panelsCss}</style>
 </head>
 <body>
@@ -33,7 +33,7 @@ export function renderDashboardHtml(nonce: string): string {
       </svg>
       <span class="brand-title">MODO</span>
       <span class="brand-divider"></span>
-      <span class="brand-sub">节点状态与延迟监控</span>
+      <span class="brand-sub">Node Status &amp; Latency</span>
     </div>
 
     <div class="status-strip">
@@ -72,7 +72,7 @@ export function renderDashboardHtml(nonce: string): string {
         <div class="chart-head">
           <div class="chart-left">
             <button class="back-btn" id="back-fleet" type="button">← ALL</button>
-            <span class="chart-title" id="chart-title">跨洲延迟与未来 6h 预测</span>
+            <span class="chart-title" id="chart-title">Latency &amp; +6h Forecast</span>
             <span class="chart-inline-stats" id="chart-stats">--</span>
           </div>
           <div class="chart-controls">

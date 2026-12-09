@@ -179,7 +179,7 @@
         let rttPart = n.hub ? "<b>HUB</b>" : (n.rtt_ms !== null ? "<b>" + Math.round(n.rtt_ms) + "ms</b>" : "<b>--</b>");
         if (!n.hub && fc && fc.predicted_ms !== null) {
           const pCls = fc.anomaly ? "warn" : "pred";
-          rttPart += ' (<span class="' + pCls + '">预测 ' + Math.round(fc.predicted_ms) + "ms</span>)";
+          rttPart += ' (<span class="' + pCls + '">est. ' + Math.round(fc.predicted_ms) + "ms</span>)";
         }
         statsEl.innerHTML =
           "RTT " + rttPart +
@@ -190,13 +190,13 @@
           " · <b>↓" + esc(window.ModoChart.compactRate(n.rx_bps)) + " ↑" + esc(window.ModoChart.compactRate(n.tx_bps)) + "</b>";
       }
     } else {
-      const label = state.activeRegion === "all" ? nodes.length + " 节点" : state.activeRegion + " 节点";
-      const titles = { net: "总带宽 (RX+TX)", cpu: "CPU 使用率", mem: "内存使用率", rtt: "跨洲延迟与未来 6h 预测" };
+      const label = state.activeRegion === "all" ? nodes.length + " Nodes" : state.activeRegion + " Nodes";
+      const titles = { net: "Bandwidth (RX+TX)", cpu: "CPU Usage", mem: "Memory Usage", rtt: "Latency & +6h Forecast" };
       titleEl.textContent = label + " · " + titles[state.activeMetric];
       const rngTxt = state.activeRange.toUpperCase();
       statsEl.innerHTML =
         "<b>" + state.historySamples.length + "</b> buckets · window <b>" + rngTxt +
-        "</b> · 悬停或点击节点聚焦单线";
+        "</b> · Click a node to focus";
     }
   }
 
