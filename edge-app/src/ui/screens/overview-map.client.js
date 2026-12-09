@@ -66,22 +66,22 @@
 
   function arcPath(x1, y1, x2, y2, W, H, fanIndex, fanTotal, shortSign) {
     const mx = (x1 + x2) / 2, yAvg = (y1 + y2) / 2, dist = Math.hypot(x2 - x1, y2 - y1);
-    const topPad = Math.max(12, H * 0.07), botPad = Math.max(16, H * 0.09);
+    const topPad = Math.max(14, H * 0.08), botPad = Math.max(18, H * 0.10);
     const clampY = (y) => Math.max(topPad, Math.min(H - botPad, y));
     if (fanTotal > 0) {
       let dir = 1;
       if (fanTotal > 1) {
         const up = Math.ceil(fanTotal / 2), dn = fanTotal - up;
         dir = fanIndex < up
-          ? 0.28 + 0.72 * (up === 1 ? 1 : 1 - fanIndex / (up - 1))
-          : -(0.28 + 0.72 * (dn === 1 ? 1 : (fanIndex - up) / (dn - 1)));
+          ? 0.22 + 0.78 * (up === 1 ? 1 : 1 - fanIndex / (up - 1))
+          : -(0.22 + 0.78 * (dn === 1 ? 1 : (fanIndex - up) / (dn - 1)));
       }
-      const my = 2 * clampY(yAvg - Math.min(H * 0.25, Math.max(24, dist * 0.24)) * dir) - yAvg;
+      const my = 2 * clampY(yAvg - Math.min(H * 0.13, Math.max(12, dist * 0.11)) * dir) - yAvg;
       return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
     }
-    const sign = shortSign || 1, lift = Math.min(H * 0.22, Math.max(16, dist * 0.24));
+    const sign = shortSign || 1, lift = Math.min(H * 0.11, Math.max(8, dist * 0.12));
     const my = 2 * clampY(yAvg - sign * lift) - yAvg;
-    const mxShift = Math.abs(x2 - x1) < Math.abs(y2 - y1) ? sign * lift * 0.6 : 0;
+    const mxShift = Math.abs(x2 - x1) < Math.abs(y2 - y1) ? sign * lift * 0.45 : 0;
     return "M" + x1 + "," + y1 + " Q" + (mx + mxShift).toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
   }
 
