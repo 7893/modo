@@ -64,23 +64,25 @@
     }).join(" ") + " Z";
   }
 
-  function arcPath(x1, y1, x2, y2, W, H, fanIndex, fanTotal, neutralY) {
-    const mx = (x1 + x2) / 2;
-    const dist = Math.hypot(x2 - x1, y2 - y1);
-    const yAvg = (y1 + y2) / 2;
+  function arcPath(x1, y1, x2, y2, W, H, fanIndex, fanTotal, shortSign) {
+    const mx = (x1 + x2) / 2, yAvg = (y1 + y2) / 2, dist = Math.hypot(x2 - x1, y2 - y1);
+    const topPad = Math.max(12, H * 0.07), botPad = Math.max(16, H * 0.09);
+    const clampY = (y) => Math.max(topPad, Math.min(H - botPad, y));
     if (fanTotal > 0) {
-      const u = fanTotal === 1 ? 0.5 : fanIndex / (fanTotal - 1);
-      const posBias = Math.max(-1, Math.min(1, (neutralY - y1) / (H * 0.22)));
-      const rankBias = fanTotal === 1 ? 0 : (1 - 2 * u);
-      const dir = 0.55 * posBias + 0.45 * rankBias;
-      const maxBow = Math.min(H * 0.135, Math.max(22, W * 0.065));
-      const targetYm = Math.max(Math.max(48, H * 0.12), Math.min(H - 42, yAvg - maxBow * dir));
-      const my = 2 * targetYm - yAvg;
+      let dir = 1;
+      if (fanTotal > 1) {
+        const up = Math.ceil(fanTotal / 2), dn = fanTotal - up;
+        dir = fanIndex < up
+          ? 0.28 + 0.72 * (up === 1 ? 1 : 1 - fanIndex / (up - 1))
+          : -(0.28 + 0.72 * (dn === 1 ? 1 : (fanIndex - up) / (dn - 1)));
+      }
+      const my = 2 * clampY(yAvg - Math.min(H * 0.25, Math.max(24, dist * 0.24)) * dir) - yAvg;
       return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
     }
-    const lift = Math.min(H * 0.20, Math.max(20, dist * 0.16));
-    const my = Math.max(44, yAvg - lift);
-    return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
+    const sign = shortSign || 1, lift = Math.min(H * 0.22, Math.max(16, dist * 0.24));
+    const my = 2 * clampY(yAvg - sign * lift) - yAvg;
+    const mxShift = Math.abs(x2 - x1) < Math.abs(y2 - y1) ? sign * lift * 0.6 : 0;
+    return "M" + x1 + "," + y1 + " Q" + (mx + mxShift).toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
   }
 
   function drawBaseMap(region, W, H) {
@@ -280,7 +282,6 @@
     const hubPos = layout.get(hub.name) || { nx: W * 0.22, ny: H * 0.35 };
     const focus = state.hoveredNode || state.selectedNode;
 
-    const neutralY = makeProjector(view, W, H)(0, 26)[1];
     const longHaul = nodes
       .filter((n) => {
         if (n.hub || (zoomed && n.group !== region)) return false;
@@ -293,6 +294,7 @@
         return (pa.ny - pb.ny) || (pb.nx - pa.nx) || a.name.localeCompare(b.name);
       });
     const fanRank = new Map(longHaul.map((n, idx) => [n.name, idx]));
+    let shortSeq = 0;
 
     for (const n of nodes) {
       if (n.hub) continue;
@@ -300,7 +302,8 @@
       const p = layout.get(n.name);
       if (!p) continue;
       const idx = fanRank.has(n.name) ? fanRank.get(n.name) : -1;
-      const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, W, H, idx, idx >= 0 ? longHaul.length : 0, neutralY);
+      const shortSign = idx < 0 ? (shortSeq++ % 2 === 0 ? 1 : -1) : 1;
+      const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, W, H, idx, idx >= 0 ? longHaul.length : 0, shortSign);
       const isOff = n.status !== "online";
       const isAnom = Boolean(n.forecast && n.forecast.anomaly);
       const isAct = focus === n.name;

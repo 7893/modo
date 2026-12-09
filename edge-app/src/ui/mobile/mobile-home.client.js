@@ -49,7 +49,7 @@
       '<div class="hero-sub">' + s.online + "/" + s.total + " nodes healthy · " + (state.latestStatus.forecast_engine === "heatwave-ml" ? "HeatWave ML +6h" : "Baseline +6h") + "</div></div></div>" +
       '<div class="hero-kpis">' +
         '<div class="hero-kpi"><div class="hero-kpi-k">Avg RTT</div><div class="hero-kpi-v c-cel">' + (avgRtt !== null ? avgRtt + " ms" : "--") + "</div></div>" +
-        '<div class="hero-kpi"><div class="hero-kpi-k">Flow ↓ / ↑</div><div class="hero-kpi-v"><span class="c-cel">' + esc(mc.fmtRate(sumRx)) + '</span> <span class="c-bra">' + esc(mc.fmtRate(sumTx)) + "</span></div></div>" +
+        '<div class="hero-kpi hero-kpi-flow"><div class="hero-kpi-k">Flow</div><div class="hero-flow-rows"><div class="hero-flow-row c-cel"><span class="hero-flow-dir">↓</span><span class="hero-flow-val">' + esc(mc.fmtRate(sumRx)) + '/s</span></div><div class="hero-flow-row c-bra"><span class="hero-flow-dir">↑</span><span class="hero-flow-val">' + esc(mc.fmtRate(sumTx)) + '/s</span></div></div></div>' +
         '<div class="hero-kpi"><div class="hero-kpi-k">Logs OK</div><div class="hero-kpi-v">' + s.logs_ok + "/" + s.total + "</div></div>" +
       "</div>" + alertHtml;
 

@@ -62,10 +62,6 @@ export function renderMobileHtml(nonce: string): string {
       </div>
 
       <div id="m-fleet-list"></div>
-
-      <div class="m-foot">
-        <a href="/?view=desktop">Switch to Desktop View</a>
-      </div>
     </section>
 
     <!-- Tab 2: NODES (Single-Host Deep Diagnostics) -->
