@@ -1,17 +1,17 @@
 # Oracle MySQL HeatWave Deployment Notes
 
-MODO stores server metrics in Oracle MySQL HeatWave (`modo_db.vm_telemetry`) and serves the
+MODO stores server metrics in Oracle MySQL HeatWave (`modo.vm_telemetry`) and serves the
 dashboard through a strictly read-only Cloudflare Hyperdrive connection. Contributors do not
 need MySQL or Docker to run unit tests.
 
 ## Least-Privilege Accounts
 
 1. **Intranet writer** (configured in the aggregator host `.env`, never exposed to the public
-   Internet): requires `INSERT` and `DELETE` on `modo_db.vm_telemetry` and
-   `modo_db.latency_forecast_train`.
+   Internet): requires `INSERT` and `DELETE` on `modo.vm_telemetry` and
+   `modo.latency_forecast_train`.
 2. **Edge reader** (stored only inside Cloudflare Hyperdrive): requires read-only privileges:
    ```sql
-   GRANT SELECT ON modo_db.* TO 'modo_worker'@'%';
+   GRANT SELECT ON modo.* TO 'modo_worker'@'%';
    GRANT SELECT ON ML_SCHEMA_admin.MODEL_CATALOG TO 'modo_worker'@'%';
    GRANT EXECUTE ON FUNCTION sys.ML_PREDICT_ROW TO 'modo_worker'@'%';
    ```

@@ -16,7 +16,7 @@ def get_db_config() -> dict:
     host = os.getenv("MYSQL_HOST", "").strip()
     user = os.getenv("MYSQL_USER", "").strip()
     password = os.getenv("MYSQL_PASSWORD", "")
-    database = os.getenv("MYSQL_DATABASE", "modo_db").strip() or "modo_db"
+    database = os.getenv("MYSQL_DATABASE", "modo").strip() or "modo"
     port = int(os.getenv("MYSQL_PORT", "3306"))
     ssl_ca = os.getenv("MYSQL_SSL_CA", "").strip()
     if not host or not user or not password:

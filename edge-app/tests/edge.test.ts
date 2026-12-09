@@ -119,7 +119,7 @@ test("latency forecast blending, horizon decay, and anomaly detection", () => {
 test("HeatWave ML target validation and single-query batching", () => {
   assert.deepEqual(resolveMlTarget(), {
     mlSchema: "ML_SCHEMA_admin",
-    trainTable: "modo_db.latency_forecast_train",
+    trainTable: "modo.latency_forecast_train",
   });
   assert.deepEqual(resolveMlTarget({ database: "telemetry_db", mlSchema: "ML_SCHEMA_ops" }), {
     mlSchema: "ML_SCHEMA_ops",

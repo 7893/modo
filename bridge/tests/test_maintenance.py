@@ -13,10 +13,10 @@ import ml_precompute  # noqa: E402
 
 
 def test_validate_sql_ident():
-    assert maintenance.validate_sql_ident("modo_db", "db") == "modo_db"
+    assert maintenance.validate_sql_ident("modo", "db") == "modo"
     assert maintenance.validate_sql_ident("ML_SCHEMA_admin", "schema") == "ML_SCHEMA_admin"
     with pytest.raises(RuntimeError):
-        maintenance.validate_sql_ident("modo_db; DROP TABLE x", "db")
+        maintenance.validate_sql_ident("modo; DROP TABLE x", "db")
     with pytest.raises(RuntimeError):
         maintenance.validate_sql_ident("", "db")
 

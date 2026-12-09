@@ -203,7 +203,7 @@ def refresh_forecast_baseline(
     precompute: bool = True,
 ) -> dict:
     """Rebuild latency_forecast_train and precompute multi-metric HeatWave ML forecasts/anomalies."""
-    database = validate_sql_ident(os.getenv("MYSQL_DATABASE", "modo_db"), "MYSQL_DATABASE")
+    database = validate_sql_ident(os.getenv("MYSQL_DATABASE", "modo"), "MYSQL_DATABASE")
     mysql_user = os.getenv("MYSQL_USER", "")
     ml_schema = os.getenv("MYSQL_ML_SCHEMA") or (f"ML_SCHEMA_{mysql_user}" if mysql_user else "")
     if ml_schema:
@@ -268,7 +268,7 @@ def refresh_forecast_baseline(
 
 def run_precompute_only(lookback_days: int = 30) -> dict:
     """Fast hourly refresh of precomputed RTT/NET/MEM forecasts and ML anomalies."""
-    database = validate_sql_ident(os.getenv("MYSQL_DATABASE", "modo_db"), "MYSQL_DATABASE")
+    database = validate_sql_ident(os.getenv("MYSQL_DATABASE", "modo"), "MYSQL_DATABASE")
     mysql_user = os.getenv("MYSQL_USER", "")
     ml_schema = os.getenv("MYSQL_ML_SCHEMA") or (f"ML_SCHEMA_{mysql_user}" if mysql_user else "")
     if ml_schema:

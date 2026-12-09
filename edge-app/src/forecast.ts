@@ -40,7 +40,7 @@ let cachedPrecomputed: { rows: PrecomputedRow[]; anomalies: AnomalyRow[]; expire
 
 export function resolveMlTarget(opts?: ForecastOptions): { mlSchema: string; trainTable: string } | null {
   const mlSchema = (opts?.mlSchema || "ML_SCHEMA_admin").trim() || "ML_SCHEMA_admin";
-  const database = (opts?.database || "modo_db").trim() || "modo_db";
+  const database = (opts?.database || "modo").trim() || "modo";
   if (!SQL_IDENT_RE.test(mlSchema) || !SQL_IDENT_RE.test(database)) {
     return null;
   }
