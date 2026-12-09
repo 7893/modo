@@ -35,7 +35,8 @@
 
     let active = state.detailNode;
     if (!active || !nodes.some((n) => n.name === active)) {
-      active = nodes[0].name;
+      const preferred = nodes.find((n) => n.name === "JPA");
+      active = preferred ? preferred.name : nodes[0].name;
       state.detailNode = active;
     }
 
