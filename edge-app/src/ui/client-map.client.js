@@ -64,12 +64,20 @@
     }).join(" ") + " Z";
   }
 
-  function arcPath(x1, y1, x2, y2, lat, H) {
+  function arcPath(x1, y1, x2, y2, H, fanIndex, fanTotal) {
     const mx = (x1 + x2) / 2;
     const dist = Math.hypot(x2 - x1, y2 - y1);
-    const baseLift = Math.min(H * 0.16, Math.max(14, dist * 0.095));
-    const factor = lat < 15 ? 0.65 : (lat < 26 ? 0.3 : (lat < 34 ? -0.35 : -1.0));
-    const my = Math.max(44, Math.min(H - 22, (y1 + y2) / 2 + baseLift * factor));
+    const yAvg = (y1 + y2) / 2;
+    if (fanTotal > 0) {
+      const topPeak = Math.max(54, H * 0.11);
+      const botPeak = Math.min(H - 42, H * 0.89);
+      const u = fanTotal === 1 ? 0.25 : fanIndex / (fanTotal - 1);
+      const targetYm = topPeak + u * (botPeak - topPeak);
+      const my = 2 * targetYm - yAvg;
+      return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
+    }
+    const lift = Math.min(H * 0.30, Math.max(24, dist * 0.22));
+    const my = Math.max(44, yAvg - lift);
     return "M" + x1 + "," + y1 + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + x2 + "," + y2;
   }
 
@@ -266,12 +274,22 @@
     const hubPos = layout.get(hub.name) || { nx: W * 0.22, ny: H * 0.35 };
     const focus = state.hoveredNode || state.selectedNode;
 
+    const longHaul = nodes
+      .filter((n) => {
+        if (n.hub || (zoomed && n.group !== region)) return false;
+        const p = layout.get(n.name);
+        return Boolean(p && Math.abs(p.nx - hubPos.nx) > W * 0.25);
+      })
+      .sort((a, b) => (b.lat - a.lat) || (b.lon - a.lon) || a.name.localeCompare(b.name));
+    const fanRank = new Map(longHaul.map((n, idx) => [n.name, idx]));
+
     for (const n of nodes) {
       if (n.hub) continue;
       if (zoomed && n.group !== region) continue;
       const p = layout.get(n.name);
       if (!p) continue;
-      const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, n.lat, H);
+      const idx = fanRank.has(n.name) ? fanRank.get(n.name) : -1;
+      const d = arcPath(p.nx, p.ny, hubPos.nx, hubPos.ny, H, idx, idx >= 0 ? longHaul.length : 0);
       const isOff = n.status !== "online";
       const isAnom = Boolean(n.forecast && n.forecast.anomaly);
       const isAct = focus === n.name;
