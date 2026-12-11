@@ -91,7 +91,11 @@
       '<div class="m-tile"><div class="m-tile-k">LINK &amp; TCP</div><div class="m-tile-v c-bra">' + esc(rttTxt) + '</div><div class="m-tile-s">TCP ' + (n.tcp_conns !== null ? n.tcp_conns : "--") + " · ERR " + (n.net_err_sec !== null ? n.net_err_sec.toFixed(1) + "/s" : "--") + "</div></div>";
 
     const samples = state.historySamples || [];
+    const nowTs = samples.length ? samples[samples.length - 1].ts : null;
     const pts = (fn) => samples.map((s) => ({ ts: s.ts, v: s.nodes && s.nodes[n.name] ? fn(s.nodes[n.name]) : null }));
+    const fmtX = state.activeRange === "7d"
+      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate(); }
+      : mc.fmtClock;
     const fmtTipX = state.activeRange === "7d"
       ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + mc.fmtClock(ts); }
       : mc.fmtClock;
@@ -105,14 +109,14 @@
         const rf = n.forecast || null;
         const rttFc = [];
         if (rf && Array.isArray(rf.horizon) && rf.horizon.length > 0 && samples.length > 0) {
-          rttFc.push({ ts: samples[samples.length - 1].ts, v: n.rtt_ms });
+          rttFc.push({ ts: nowTs, v: n.rtt_ms });
           for (const h of rf.horizon) rttFc.push({ ts: h.ts, v: h.ms });
         }
         document.getElementById("m-rtt-sub").textContent = rf && rf.predicted_ms !== null ? "NOW " + (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--") + " · +6h est " + Math.round(rf.predicted_ms) + "ms" : rttTxt;
         mc.drawMultiLine(document.getElementById("m-rtt-svg"), [
           { label: "RTT", color: "#5db8a8", fill: true, points: pts((b) => b.rtt) },
           { label: "EST", color: "#eebf70", width: 1.35, dash: "4 3", points: rttFc }
-        ], { minSpan: 8, fmtY: (v, sp) => (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms", fmtHover: (v) => Math.round(v) + "ms", fmtTipX });
+        ], { minSpan: 8, fmtY: (v, sp) => (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms", fmtHover: (v) => Math.round(v) + "ms", fmtX, fmtTipX, nowTs: rttFc.length ? nowTs : null });
       }
     }
 
@@ -121,12 +125,12 @@
       { label: "CPU", color: "#5db8a8", fill: true, points: pts((b) => b.cpu) },
       { label: "IOW", color: "#eebf70", width: 1.2, points: pts((b) => b.iow) },
       { label: "STL", color: "#df6547", width: 1.2, points: pts((b) => b.stl) }
-    ], { clampMax: 100, minSpan: 2, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
+    ], { clampMax: 100, minSpan: 2, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtX, fmtTipX });
 
     const mf = (n.metric_forecasts && n.metric_forecasts.mem) || null;
     const fcPts = [];
     if (mf && Array.isArray(mf.horizon) && mf.horizon.length > 0 && samples.length > 0) {
-      fcPts.push({ ts: samples[samples.length - 1].ts, v: n.mem_num });
+      fcPts.push({ ts: nowTs, v: n.mem_num });
       for (const h of mf.horizon) fcPts.push({ ts: h.ts, v: h.v });
     }
     document.getElementById("m-mem-sub").textContent = mf && mf.predicted !== null ? "+6h est " + mf.predicted.toFixed(1) + "%" : "Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(1) + "%" : "N/A");
@@ -134,31 +138,25 @@
       { label: "MEM", color: "#4da884", fill: true, points: pts((b) => b.mem) },
       { label: "SWP", color: "#eebf70", width: 1.2, points: pts((b) => b.swp) },
       { label: "EST", color: "#eebf70", width: 1.3, dash: "4 3", points: fcPts }
-    ], { clampMax: 100, minSpan: 3, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
+    ], { clampMax: 100, minSpan: 3, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtX, fmtTipX, nowTs: fcPts.length ? nowTs : null });
 
     document.getElementById("m-dsk-sub").textContent = "R " + mc.fmtRate(n.disk_read_bps) + " · W " + mc.fmtRate(n.disk_write_bps);
     mc.drawMultiLine(document.getElementById("m-dsk-svg"), [
       { label: "R", color: "#5db8a8", fill: true, points: pts((b) => b.dr) },
       { label: "W", color: "#eebf70", width: 1.3, points: pts((b) => b.dw) }
-    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
+    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtX, fmtTipX });
 
     const nf = (n.metric_forecasts && n.metric_forecasts.net) || null;
-    const netFc = [];
-    if (nf && Array.isArray(nf.horizon) && nf.horizon.length > 0 && samples.length > 0) {
-      netFc.push({ ts: samples[samples.length - 1].ts, v: (n.rx_bps || 0) + (n.tx_bps || 0) });
-      for (const h of nf.horizon) netFc.push({ ts: h.ts, v: h.v });
-    }
-    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps) + (nf && nf.predicted !== null ? " · +6h " + mc.fmtRate(nf.predicted) : "");
+    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps) + (nf && nf.predicted !== null ? " · +6h total " + mc.fmtRate(nf.predicted) : "");
     mc.drawMultiLine(document.getElementById("m-net-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: pts((b) => b.rx) },
-      { label: "TX", color: "#eebf70", width: 1.3, points: pts((b) => b.tx) },
-      { label: "EST", color: "#cfa357", width: 1.25, dash: "4 3", points: netFc }
-    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
+      { label: "TX", color: "#eebf70", width: 1.3, points: pts((b) => b.tx) }
+    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtX, fmtTipX });
 
     document.getElementById("m-inv-sub").textContent = n.city;
     const logVal = n.log_status === "ok"
       ? (n.log_events > 0 ? "OK · " + n.log_events + " ev / 30s" : "OK")
-      : (n.log_status === "stale" ? "Stale" : "Offline");
+      : (n.log_status === "quiet" ? "Quiet" : "Offline");
     const kv = [
       ["OS", inv.os_name || "--"],
       ["Kernel", inv.kernel || "--"],
@@ -225,6 +223,9 @@
       el.addEventListener("click", () => onInspectNode(el.dataset.node));
     });
 
+    const fmtX = state.activeRange === "7d"
+      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate(); }
+      : mc.fmtClock;
     const fmtTipX = state.activeRange === "7d"
       ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + mc.fmtClock(ts); }
       : mc.fmtClock;
@@ -247,15 +248,15 @@
     mc.drawMultiLine(document.getElementById("m-bw-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: rxPts },
       { label: "TX", color: "#eebf70", width: 1.4, points: txPts }
-    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
+    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtX, fmtTipX });
 
     const curTcp = nodes.reduce((a, n) => a + (n.tcp_conns || 0), 0);
     const curErr = nodes.reduce((a, n) => a + (n.net_err_sec || 0), 0);
     document.getElementById("m-tcp-sub").textContent = "TCP " + curTcp + " · ERR " + curErr.toFixed(2) + "/s";
     if (state.tcpMode === "err") {
-      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "ERR", color: "#df6547", fill: true, points: errPts }], { minSpan: 0.2, fmtY: (v) => v.toFixed(2), fmtHover: (v) => v.toFixed(2) + "/s", fmtTipX });
+      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "ERR", color: "#df6547", fill: true, points: errPts }], { minSpan: 0.2, fmtY: (v) => v.toFixed(2), fmtHover: (v) => v.toFixed(2) + "/s", fmtX, fmtTipX });
     } else {
-      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }], { minSpan: 6, fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " conn", fmtTipX });
+      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }], { minSpan: 6, fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " conn", fmtX, fmtTipX });
     }
   }
 
@@ -305,10 +306,12 @@
         points: (data.series || []).map((b) => ({ ts: b.ts, v: b.nodes && b.nodes[target[0]] ? b.nodes[target[0]].rtt_peak : null }))
       });
     }
+    const isHubOnly = target.length === 1 && nodes.some((n) => n.name === target[0] && n.hub);
     document.getElementById("m-long-sub").textContent = (state.slaNode === "ALL" ? target.length + " Nodes" : state.slaNode) + " · " + state.slaMetric.toUpperCase() + " · " + state.slaRange.toUpperCase();
     mc.drawMultiLine(document.getElementById("m-long-svg"), lines, {
       clampMax: isPct ? 100 : null,
       minSpan: isPct ? 2 : 10,
+      emptyText: isHubOnly && state.slaMetric === "rtt" ? "HUB node · no external RTT" : null,
       fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
       fmtX: (ts) => { const d = new Date(ts); return (d.getUTCMonth() + 1) + "/" + d.getUTCDate(); },

@@ -80,9 +80,13 @@
 
     const samples = state.historySamples || [];
     const ptsOf = (fn) => samples.map((s) => ({ ts: s.ts, v: s.nodes && s.nodes[node.name] ? fn(s.nodes[node.name]) : null }));
+    const fmtX = state.activeRange === "7d"
+      ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate(); }
+      : mc.fmtClock;
     const fmtTipX = state.activeRange === "7d"
       ? (ts) => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate() + " " + mc.fmtClock(ts); }
       : mc.fmtClock;
+    const nowTs = samples.length ? samples[samples.length - 1].ts : null;
 
     document.getElementById("diag-cpu-meta").innerHTML =
       'CPU <b class="c-cel">' + (node.cpu_num !== null ? node.cpu_num.toFixed(1) + "%" : "--") + "</b>" +
@@ -95,7 +99,7 @@
       { label: "CPU", color: "#5db8a8", fill: true, points: ptsOf((b) => b.cpu) },
       { label: "IOW", color: "#eebf70", width: 1.2, points: ptsOf((b) => b.iow) },
       { label: "STL", color: "#df6547", width: 1.2, points: ptsOf((b) => b.stl) }
-    ], { clampMax: 100, minSpan: 2, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
+    ], { clampMax: 100, minSpan: 2, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtX, fmtTipX });
 
     const memUsed = (node.mem_total_bytes && node.mem_avail_bytes !== null) ? mc.fmtBytes(node.mem_total_bytes - node.mem_avail_bytes) : "--";
     const mf = (node.metric_forecasts && node.metric_forecasts.mem) || null;
@@ -112,7 +116,7 @@
       { label: "MEM", color: "#4da884", fill: true, points: ptsOf((b) => b.mem) },
       { label: "SWP", color: "#eebf70", width: 1.2, points: ptsOf((b) => b.swp) },
       { label: "EST", color: "#eebf70", width: 1.3, dash: "4 3", points: memFcPts }
-    ], { clampMax: 100, minSpan: 3, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtTipX });
+    ], { clampMax: 100, minSpan: 3, nowTs: memFcPts.length ? nowTs : null, fmtY: (v, sp) => (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%", fmtHover: (v) => v.toFixed(1) + "%", fmtX, fmtTipX });
 
     document.getElementById("diag-disk-meta").innerHTML =
       "ROOT <b>" + (node.disk_num !== null ? node.disk_num.toFixed(1) + "%" : "--") + "</b>" +
@@ -121,7 +125,7 @@
     mc.drawMultiLine(document.getElementById("diag-disk-svg"), [
       { label: "R", color: "#5db8a8", fill: true, points: ptsOf((b) => b.dr) },
       { label: "W", color: "#eebf70", width: 1.3, points: ptsOf((b) => b.dw) }
-    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
+    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtX, fmtTipX });
 
     document.getElementById("diag-net-meta").innerHTML =
       'RX <b class="c-cel">' + esc(mc.fmtRate(node.rx_bps)) + '</b> · TX <b class="c-bra">' + esc(mc.fmtRate(node.tx_bps)) + "</b>" +
@@ -131,7 +135,7 @@
     mc.drawMultiLine(document.getElementById("diag-net-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: ptsOf((b) => b.rx) },
       { label: "TX", color: "#eebf70", width: 1.3, points: ptsOf((b) => b.tx) }
-    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtTipX });
+    ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtX, fmtTipX });
   }
 
   window.ModoNodes = { render: renderNodesScreen };

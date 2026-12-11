@@ -96,8 +96,8 @@
             rttCls = isAnom ? " anom" : (n.rtt_ms >= 210 ? " high" : "");
           }
         }
-        const logTxt = n.log_status === "ok" ? (n.log_events > 0 ? n.log_events + "ev" : "log ok") : (n.log_status === "offline" ? "log off" : "log " + n.log_status);
-        const logCls = n.log_status === "ok" ? " ok" : (n.log_status === "stale" ? " stale" : " off");
+        const logTxt = n.log_status === "ok" ? (n.log_events > 0 ? n.log_events + "ev" : "log ok") : (n.log_status === "quiet" ? "quiet" : "log off");
+        const logCls = n.log_status === "ok" ? " ok" : (n.log_status === "quiet" ? " stale" : " off");
         html +=
           '<div class="m-row" data-node="' + esc(n.name) + '">' +
             '<span class="m-dot" style="background:' + esc(dot) + '"></span>' +

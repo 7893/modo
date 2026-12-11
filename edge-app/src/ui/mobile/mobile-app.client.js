@@ -218,4 +218,17 @@
       fetchAll(now - lastHistoryAt >= POLL_SEC * HISTORY_EVERY_TICKS * 1000);
     }
   });
+
+  let lastViewportW = window.innerWidth;
+  let resizeTimer = null;
+  function onViewportResize(force) {
+    if (!force && window.innerWidth === lastViewportW) return;
+    lastViewportW = window.innerWidth;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (state.latestStatus && state.activeTab !== "home") renderActive();
+    }, 120);
+  }
+  window.addEventListener("resize", () => onViewportResize(false));
+  window.addEventListener("orientationchange", () => onViewportResize(true));
 })();

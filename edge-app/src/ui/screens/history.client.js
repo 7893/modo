@@ -154,9 +154,11 @@
         (targetNames.length === 1 && histState.metric === "rtt" ? ' · <span class="c-bra">dashed = ' + esc(peakLabel) + "</span>" : "");
     }
 
+    const isHubOnly = targetNames.length === 1 && statusNodes.some((n) => n.name === targetNames[0] && n.hub);
     window.ModoMiniChart.drawMultiLine(svg, lines, {
       clampMax: isPct ? 100 : null,
       minSpan: isPct ? 2 : 10,
+      emptyText: isHubOnly && histState.metric === "rtt" ? "HUB node · no external RTT" : null,
       fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
       fmtX: fmtDateShort,

@@ -80,7 +80,7 @@
       }
     }
     if (allPts.length === 0) {
-      svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 12.5 }, svg).textContent = "Awaiting samples...";
+      svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 12.5 }, svg).textContent = opts.emptyText || "Awaiting samples...";
       return;
     }
 
@@ -125,6 +125,15 @@
         "text-anchor": i === 0 ? "start" : (i === tickCount - 1 ? "end" : "middle"),
         fill: "#768a86", "font-family": "var(--mono)", "font-size": 11
       }, svg).textContent = opts.fmtX ? opts.fmtX(ts) : fmtClock(ts);
+    }
+
+    if (opts.nowTs && opts.nowTs > minTs && opts.nowTs < maxTs) {
+      const nx = xOf(opts.nowTs);
+      const remW = Math.max(0, W - pad.r - nx);
+      svgEl("rect", { x: nx.toFixed(1), y: pad.t, width: remW.toFixed(1), height: ch, fill: "rgba(207,163,87,0.055)" }, svg);
+      svgEl("line", { x1: nx.toFixed(1), y1: pad.t, x2: nx.toFixed(1), y2: pad.t + ch, stroke: "rgba(238,191,112,0.52)", "stroke-width": 0.9, "stroke-dasharray": "3 3" }, svg);
+      const tight = remW < 58;
+      svgEl("text", { x: (tight ? nx - 4 : nx + 4).toFixed(1), y: pad.t + 9, "text-anchor": tight ? "end" : "start", fill: "#eebf70", "font-family": "var(--mono)", "font-size": 9 }, svg).textContent = "NOW → +6H";
     }
 
     const rendered = [];
@@ -200,7 +209,9 @@
       }
     };
 
+    let touchTimer = null;
     const clearHover = () => {
+      if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; }
       guide.setAttribute("visibility", "hidden");
       hoverBox.classList.remove("show");
       for (const r of rendered) r.dot.setAttribute("visibility", "hidden");
@@ -208,9 +219,9 @@
 
     svg.onmousemove = (e) => updateAtClientX(e.clientX);
     svg.onmouseleave = clearHover;
-    svg.ontouchstart = (e) => { if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
-    svg.ontouchmove = (e) => { if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
-    svg.ontouchend = clearHover;
+    svg.ontouchstart = (e) => { if (touchTimer) clearTimeout(touchTimer); if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
+    svg.ontouchmove = (e) => { if (touchTimer) clearTimeout(touchTimer); if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
+    svg.ontouchend = () => { if (touchTimer) clearTimeout(touchTimer); touchTimer = setTimeout(clearHover, 3500); };
   }
 
   window.ModoMiniChart = { drawMultiLine, fmtRate, fmtBytes, fmtClock, fmtBoot, esc };

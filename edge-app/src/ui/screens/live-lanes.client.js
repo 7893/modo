@@ -357,7 +357,9 @@
       }
     };
 
+    let touchTimer = null;
     const clearHover = () => {
+      if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; }
       guide.setAttribute("visibility", "hidden");
       hoverBox.classList.remove("show");
       for (const ln of lanes) { ln.dot.setAttribute("visibility", "hidden"); ln.valLbl.textContent = ln.baseText; }
@@ -365,9 +367,9 @@
 
     svg.onmousemove = (e) => updateAtClientX(e.clientX);
     svg.onmouseleave = clearHover;
-    svg.ontouchstart = (e) => { if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
-    svg.ontouchmove = (e) => { if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
-    svg.ontouchend = clearHover;
+    svg.ontouchstart = (e) => { if (touchTimer) clearTimeout(touchTimer); if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
+    svg.ontouchmove = (e) => { if (touchTimer) clearTimeout(touchTimer); if (e.touches && e.touches[0]) updateAtClientX(e.touches[0].clientX); };
+    svg.ontouchend = () => { if (touchTimer) clearTimeout(touchTimer); touchTimer = setTimeout(clearHover, 3500); };
   }
 
   window.ModoChart = { drawChart, fmtRate, compactRate };
