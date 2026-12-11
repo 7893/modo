@@ -93,12 +93,35 @@ INSERT INTO vm_telemetry_hourly (
     node_name, hour_bucket, sample_count, online_count,
     cpu_avg, cpu_max, cpu_min, cpu_stddev,
     mem_avg, mem_max, disk_avg, disk_max,
-    latency_avg, latency_max
+    latency_avg, latency_max, latency_p95
 )
 SELECT * FROM (
+    WITH ranked AS (
+        SELECT
+            node_name,
+            FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(recorded_at) / 3600) * 3600) AS hour_bucket,
+            status,
+            cpu_usage_percent,
+            mem_usage_percent,
+            disk_usage_percent,
+            rtt_ms,
+            CASE WHEN rtt_ms IS NOT NULL AND rtt_ms >= 0 THEN
+                ROW_NUMBER() OVER (
+                    PARTITION BY node_name, FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(recorded_at) / 3600) * 3600),
+                                 (rtt_ms IS NOT NULL AND rtt_ms >= 0)
+                    ORDER BY rtt_ms
+                )
+            END AS rtt_rn,
+            SUM(CASE WHEN rtt_ms IS NOT NULL AND rtt_ms >= 0 THEN 1 ELSE 0 END) OVER (
+                PARTITION BY node_name, FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(recorded_at) / 3600) * 3600)
+            ) AS rtt_cnt
+        FROM vm_telemetry
+        WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL %s HOUR
+          AND recorded_at < FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(UTC_TIMESTAMP()) / 3600) * 3600)
+    )
     SELECT
         node_name,
-        FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(recorded_at) / 3600) * 3600) AS hour_bucket,
+        hour_bucket,
         COUNT(*) AS sample_count,
         SUM(CASE WHEN status = 'ONLINE' THEN 1 ELSE 0 END) AS online_count,
         ROUND(AVG(cpu_usage_percent), 2) AS cpu_avg,
@@ -110,10 +133,9 @@ SELECT * FROM (
         ROUND(AVG(disk_usage_percent), 2) AS disk_avg,
         ROUND(MAX(disk_usage_percent), 2) AS disk_max,
         ROUND(AVG(CASE WHEN rtt_ms IS NOT NULL AND rtt_ms >= 0 THEN rtt_ms END)) AS latency_avg,
-        MAX(CASE WHEN rtt_ms IS NOT NULL AND rtt_ms >= 0 THEN rtt_ms END) AS latency_max
-    FROM vm_telemetry
-    WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL %s HOUR
-      AND recorded_at < FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(UTC_TIMESTAMP()) / 3600) * 3600)
+        MAX(CASE WHEN rtt_ms IS NOT NULL AND rtt_ms >= 0 THEN rtt_ms END) AS latency_max,
+        MAX(CASE WHEN rtt_cnt > 0 AND rtt_rn = CEIL(rtt_cnt * 0.95) THEN rtt_ms END) AS latency_p95
+    FROM ranked
     GROUP BY node_name, hour_bucket
 ) AS nr
 ON DUPLICATE KEY UPDATE
@@ -128,7 +150,8 @@ ON DUPLICATE KEY UPDATE
     disk_avg = nr.disk_avg,
     disk_max = nr.disk_max,
     latency_avg = nr.latency_avg,
-    latency_max = nr.latency_max
+    latency_max = nr.latency_max,
+    latency_p95 = nr.latency_p95
 """
 
 ROLLUP_DAILY_SQL = """

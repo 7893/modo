@@ -160,7 +160,10 @@
       fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
       fmtX: fmtDateShort,
-      fmtTipX: (ts) => new Date(ts).toISOString().slice(0, 10)
+      fmtTipX: (ts) => {
+        const iso = new Date(ts).toISOString();
+        return histState.range === "30d" ? iso.slice(5, 13).replace("T", " ") + ":00" : iso.slice(0, 10);
+      }
     });
   }
 

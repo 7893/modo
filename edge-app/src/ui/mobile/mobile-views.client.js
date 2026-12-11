@@ -312,7 +312,10 @@
       fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
       fmtX: (ts) => { const d = new Date(ts); return (d.getUTCMonth() + 1) + "/" + d.getUTCDate(); },
-      fmtTipX: (ts) => new Date(ts).toISOString().slice(0, 10)
+      fmtTipX: (ts) => {
+        const iso = new Date(ts).toISOString();
+        return state.slaRange === "30d" ? iso.slice(5, 13).replace("T", " ") + ":00" : iso.slice(0, 10);
+      }
     });
 
     // Full 90-day horizontally scrollable availability blocks (auto-scrolled to latest)

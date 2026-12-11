@@ -85,9 +85,10 @@ export async function fetchLongHistory(
         CASE WHEN latency_avg > 0 THEN latency_avg END AS latency_avg,
         CASE WHEN latency_max > 0 THEN latency_max END AS latency_max
       FROM vm_telemetry_daily
-      WHERE day_bucket >= UTC_DATE() - INTERVAL 90 DAY
+      WHERE day_bucket >= ?
       ORDER BY day_bucket ASC, node_name ASC
       `,
+      values: [daysAxis[0]],
       timeout: QUERY_TIMEOUT_MS,
     }),
     conn.query<DailyRow[]>({
@@ -112,19 +113,16 @@ export async function fetchLongHistory(
 
   const combined90 = dailyRows.concat(todayRows);
   const sla: Record<string, SlaNodeSummary> = {};
-  const acc30: Record<string, number[]> = {};
-  const acc90: Record<string, number[]> = {};
+  const cutoff90 = daysAxis[0];
 
   for (const r of combined90) {
     const nm = String(r.node_name).toUpperCase();
     const dayStr = String(r.day_str);
+    if (dayStr < cutoff90) continue;
     const ratio = numOrNull(r.online_ratio);
     if (!sla[nm]) {
       sla[nm] = { sla_30d: null, sla_90d: null, days_tracked: 0, days: {} };
-      acc30[nm] = [];
-      acc90[nm] = [];
     }
-    const hadDay = Boolean(sla[nm].days[dayStr]);
     sla[nm].days[dayStr] = {
       d: dayStr,
       r: ratio ?? 0,
@@ -133,18 +131,13 @@ export async function fetchLongHistory(
       mem: numOrNull(r.mem_avg),
       dsk: numOrNull(r.disk_avg),
     };
-    if (!hadDay) {
-      sla[nm].days_tracked++;
-      if (ratio !== null) {
-        acc90[nm].push(ratio);
-        if (dayStr >= cutoff30) acc30[nm].push(ratio);
-      }
-    }
   }
 
   for (const nm of Object.keys(sla)) {
-    const a30 = acc30[nm];
-    const a90 = acc90[nm];
+    const cells = Object.values(sla[nm].days);
+    sla[nm].days_tracked = cells.length;
+    const a90 = cells.map((c) => c.r);
+    const a30 = cells.filter((c) => c.d >= cutoff30).map((c) => c.r);
     sla[nm].sla_30d = a30.length ? Math.round((a30.reduce((s, x) => s + x, 0) / a30.length) * 10000) / 100 : null;
     sla[nm].sla_90d = a90.length ? Math.round((a90.reduce((s, x) => s + x, 0) / a90.length) * 10000) / 100 : null;
   }
@@ -164,7 +157,7 @@ export async function fetchLongHistory(
         ROUND(AVG(mem_avg), 2) AS mem,
         ROUND(AVG(disk_avg), 2) AS dsk,
         ROUND(AVG(CASE WHEN latency_avg > 0 THEN latency_avg END), 1) AS rtt,
-        ROUND(AVG(CASE WHEN latency_p95 > 0 THEN latency_p95 END), 1) AS rtt_peak,
+        ROUND(AVG(CASE WHEN COALESCE(NULLIF(latency_p95, 0), NULLIF(latency_max, 0)) > 0 THEN COALESCE(NULLIF(latency_p95, 0), NULLIF(latency_max, 0)) END), 1) AS rtt_peak,
         ROUND(AVG(online_ratio), 4) AS ratio
       FROM vm_telemetry_hourly
       WHERE hour_bucket >= UTC_TIMESTAMP() - INTERVAL ? DAY
