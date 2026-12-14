@@ -112,7 +112,8 @@
           rttFc.push({ ts: nowTs, v: n.rtt_ms });
           for (const h of rf.horizon) rttFc.push({ ts: h.ts, v: h.ms });
         }
-        document.getElementById("m-rtt-sub").textContent = rf && rf.predicted_ms !== null ? "NOW " + (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--") + " · +6h est " + Math.round(rf.predicted_ms) + "ms" : rttTxt;
+        const rttH6 = rf && Array.isArray(rf.horizon) && rf.horizon.length > 0 ? rf.horizon[rf.horizon.length - 1].ms : (rf ? rf.predicted_ms : null);
+        document.getElementById("m-rtt-sub").textContent = rttH6 !== null && rttH6 !== undefined ? "NOW " + (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--") + " · +6h est " + Math.round(rttH6) + "ms" : rttTxt;
         mc.drawMultiLine(document.getElementById("m-rtt-svg"), [
           { label: "RTT", color: "#5db8a8", fill: true, points: pts((b) => b.rtt) },
           { label: "EST", color: "#eebf70", width: 1.35, dash: "4 3", points: rttFc }
@@ -133,7 +134,8 @@
       fcPts.push({ ts: nowTs, v: n.mem_num });
       for (const h of mf.horizon) fcPts.push({ ts: h.ts, v: h.v });
     }
-    document.getElementById("m-mem-sub").textContent = mf && mf.predicted !== null ? "+6h est " + mf.predicted.toFixed(1) + "%" : "Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(1) + "%" : "N/A");
+    const memH6 = mf && Array.isArray(mf.horizon) && mf.horizon.length > 0 ? mf.horizon[mf.horizon.length - 1].v : (mf ? mf.predicted : null);
+    document.getElementById("m-mem-sub").textContent = memH6 !== null && memH6 !== undefined ? "+6h est " + memH6.toFixed(1) + "%" : "Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(1) + "%" : "N/A");
     mc.drawMultiLine(document.getElementById("m-mem-svg"), [
       { label: "MEM", color: "#4da884", fill: true, points: pts((b) => b.mem) },
       { label: "SWP", color: "#eebf70", width: 1.2, points: pts((b) => b.swp) },
@@ -147,7 +149,8 @@
     ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtX, fmtTipX });
 
     const nf = (n.metric_forecasts && n.metric_forecasts.net) || null;
-    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps) + (nf && nf.predicted !== null ? " · +6h total " + mc.fmtRate(nf.predicted) : "");
+    const netH6 = nf && Array.isArray(nf.horizon) && nf.horizon.length > 0 ? nf.horizon[nf.horizon.length - 1].v : (nf ? nf.predicted : null);
+    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps) + (netH6 !== null && netH6 !== undefined ? " · +6h total " + mc.fmtRate(netH6) : "");
     mc.drawMultiLine(document.getElementById("m-net-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: pts((b) => b.rx) },
       { label: "TX", color: "#eebf70", width: 1.3, points: pts((b) => b.tx) }
@@ -314,10 +317,17 @@
       emptyText: isHubOnly && state.slaMetric === "rtt" ? "HUB node · no external RTT" : null,
       fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
-      fmtX: (ts) => { const d = new Date(ts); return (d.getUTCMonth() + 1) + "/" + d.getUTCDate(); },
+      fmtX: (ts) => {
+        const d = new Date(ts);
+        return state.slaRange === "30d" ? (d.getMonth() + 1) + "/" + d.getDate() : (d.getUTCMonth() + 1) + "/" + d.getUTCDate();
+      },
       fmtTipX: (ts) => {
-        const iso = new Date(ts).toISOString();
-        return state.slaRange === "30d" ? iso.slice(5, 13).replace("T", " ") + ":00" : iso.slice(0, 10);
+        const d = new Date(ts);
+        if (state.slaRange === "30d") {
+          const pad = (x) => String(x).padStart(2, "0");
+          return pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+        }
+        return d.toISOString().slice(0, 10);
       }
     });
 

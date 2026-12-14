@@ -108,12 +108,12 @@ def _replace_rows(conn, cur, delete_sql: str, insert_sql: str, batch: list[tuple
         conn.autocommit(True)
 
 
-def _model_exists(cur, ml_schema: str, handle: str) -> bool:
+def _model_exists(cur, ml_schema: str, handle: str, train_table: str) -> bool:
     try:
         cur.execute(
             f"SELECT COUNT(*) AS c FROM `{ml_schema}`.MODEL_CATALOG "
-            "WHERE model_handle = %s AND model_type IS NOT NULL",
-            (handle,),
+            "WHERE model_handle = %s AND model_type IS NOT NULL AND REPLACE(train_table_name, '`', '') = %s",
+            (handle, train_table),
         )
         row = cur.fetchone()
         return bool(row and int(row.get("c", 0)) > 0)
@@ -121,28 +121,34 @@ def _model_exists(cur, ml_schema: str, handle: str) -> bool:
         return False
 
 
+def _train_model(cur, ml_schema: str, train_table: str, target_col: str | None, options_json: str, handle: str) -> None:
+    for stmt in ("CALL sys.ML_MODEL_UNLOAD(%s)", f"DELETE FROM `{ml_schema}`.MODEL_CATALOG WHERE model_handle = %s"):
+        try:
+            cur.execute(stmt, (handle,))
+        except Exception:
+            pass
+    t0 = time.time()
+    cur.execute("SET @ml_h = %s", (handle,))
+    cur.execute("CALL sys.ML_TRAIN(%s, %s, %s, @ml_h)", (train_table, target_col, options_json))
+    logger.info("Trained HeatWave ML model %s in %.1fs", handle, time.time() - t0)
+
+
 def _ensure_model_ready(
-    cur, ml_schema: str, train_table: str, target_col: str | None,
-    options_json: str, handle: str, retrain: bool,
+    cur, ml_schema: str, train_table: str, target_col: str | None, options_json: str, handle: str, retrain: bool,
 ) -> None:
-    if retrain or not _model_exists(cur, ml_schema, handle):
-        for stmt, param in (
-            ("CALL sys.ML_MODEL_UNLOAD(%s)", (handle,)),
-            (f"DELETE FROM `{ml_schema}`.MODEL_CATALOG WHERE model_handle = %s", (handle,)),
-        ):
-            try:
-                cur.execute(stmt, param)
-            except Exception:
-                pass
-        t0 = time.time()
-        cur.execute("SET @ml_h = %s", (handle,))
-        cur.execute("CALL sys.ML_TRAIN(%s, %s, %s, @ml_h)", (train_table, target_col, options_json))
-        logger.info("Trained HeatWave ML model %s in %.1fs", handle, time.time() - t0)
+    trained = retrain or not _model_exists(cur, ml_schema, handle, train_table)
+    if trained:
+        _train_model(cur, ml_schema, train_table, target_col, options_json, handle)
     try:
         cur.execute("CALL sys.ML_MODEL_LOAD(%s, NULL)", (handle,))
     except Exception as exc:
-        if "already loaded" not in str(exc).lower():
+        if "already loaded" in str(exc).lower():
+            return
+        if trained:
             raise
+        logger.warning("ML_MODEL_LOAD failed for %s (%s); retraining on %s", handle, exc, train_table)
+        _train_model(cur, ml_schema, train_table, target_col, options_json, handle)
+        cur.execute("CALL sys.ML_MODEL_LOAD(%s, NULL)", (handle,))
 
 
 def _predict_regression(

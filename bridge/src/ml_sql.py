@@ -70,6 +70,7 @@ WITH ranked AS (
     FROM vm_telemetry
     WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL %s DAY
       AND status = 'ONLINE'
+      AND logs_ok IS NOT NULL
 )
 SELECT
     node_name, hour_of_day, day_of_week,
@@ -98,6 +99,7 @@ SELECT
 FROM vm_telemetry
 WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL %s DAY
   AND status = 'ONLINE'
+  AND logs_ok IS NOT NULL
 GROUP BY node_name, FLOOR(UNIX_TIMESTAMP(recorded_at) / 1800)
 ORDER BY MAX(recorded_at) DESC
 LIMIT 4000

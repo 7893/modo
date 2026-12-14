@@ -108,10 +108,11 @@
       memFcPts.push({ ts: samples[samples.length - 1].ts, v: node.mem_num });
       for (const h of mf.horizon) memFcPts.push({ ts: h.ts, v: h.v });
     }
+    const memH6 = mf && Array.isArray(mf.horizon) && mf.horizon.length > 0 ? mf.horizon[mf.horizon.length - 1].v : (mf ? mf.predicted : null);
     document.getElementById("diag-mem-meta").innerHTML =
       'MEM <b class="c-cel">' + (node.mem_num !== null ? node.mem_num.toFixed(1) + "%" : "--") + "</b> (" + esc(memUsed) + ")" +
       ' · SWAP <b class="c-bra">' + (node.swap_pct !== null ? node.swap_pct.toFixed(1) + "%" : "N/A") + "</b>" +
-      (mf && mf.predicted !== null ? ' · +6H <b class="c-bra">' + mf.predicted.toFixed(1) + "%</b>" : "");
+      (memH6 !== null && memH6 !== undefined ? ' · +6H <b class="c-bra">' + memH6.toFixed(1) + "%</b>" : "");
     mc.drawMultiLine(document.getElementById("diag-mem-svg"), [
       { label: "MEM", color: "#4da884", fill: true, points: ptsOf((b) => b.mem) },
       { label: "SWP", color: "#eebf70", width: 1.2, points: ptsOf((b) => b.swp) },

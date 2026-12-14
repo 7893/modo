@@ -30,7 +30,7 @@ WITH ranked AS (
         DAYOFWEEK(recorded_at) AS day_of_week,
         cpu_usage_percent,
         mem_usage_percent,
-        net_in_bytes_sec,
+        CASE WHEN logs_ok IS NOT NULL THEN net_in_bytes_sec END AS net_in_bytes_sec,
         rtt_ms                 AS target_latency,
         ROW_NUMBER() OVER (
             PARTITION BY node_name, HOUR(recorded_at), DAYOFWEEK(recorded_at)

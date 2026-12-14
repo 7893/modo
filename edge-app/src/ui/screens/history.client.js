@@ -10,9 +10,9 @@
     loading: false
   };
 
-  function fmtDateShort(ts) {
+  function fmtDateShort(ts, is30d) {
     const d = new Date(ts);
-    return (d.getUTCMonth() + 1) + "/" + d.getUTCDate();
+    return is30d ? (d.getMonth() + 1) + "/" + d.getDate() : (d.getUTCMonth() + 1) + "/" + d.getUTCDate();
   }
 
   async function ensureData(range) {
@@ -161,10 +161,14 @@
       emptyText: isHubOnly && histState.metric === "rtt" ? "HUB node · no external RTT" : null,
       fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
-      fmtX: fmtDateShort,
+      fmtX: (ts) => fmtDateShort(ts, histState.range === "30d"),
       fmtTipX: (ts) => {
-        const iso = new Date(ts).toISOString();
-        return histState.range === "30d" ? iso.slice(5, 13).replace("T", " ") + ":00" : iso.slice(0, 10);
+        const d = new Date(ts);
+        if (histState.range === "30d") {
+          const pad = (n) => String(n).padStart(2, "0");
+          return pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+        }
+        return d.toISOString().slice(0, 10);
       }
     });
   }
