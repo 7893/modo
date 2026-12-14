@@ -19,11 +19,9 @@ import {
   blendForecast,
   buildHorizonSeries,
   buildMetricHorizon,
-  buildMlBatchQuery,
+  forecastTrend,
   isLatencyAnomaly,
   latencyToPeriod,
-  parseMlPrediction,
-  resolveMlTarget,
 } from "../src/data/forecast.ts";
 import { assignNodeColors, resolveRegion } from "../src/data/nodes.ts";
 
@@ -129,38 +127,11 @@ test("latency forecast blending, horizon decay, and anomaly detection", () => {
   assert.ok(netHor.every((pt) => pt.v >= 0));
 });
 
-test("HeatWave ML target validation and single-query batching", () => {
-  assert.deepEqual(resolveMlTarget(), {
-    mlSchema: "ML_SCHEMA_admin",
-    trainTable: "modo.latency_forecast_train",
-  });
-  assert.deepEqual(resolveMlTarget({ database: "telemetry_db", mlSchema: "ML_SCHEMA_ops" }), {
-    mlSchema: "ML_SCHEMA_ops",
-    trainTable: "telemetry_db.latency_forecast_train",
-  });
-  assert.equal(resolveMlTarget({ mlSchema: "bad; DROP TABLE x" }), null);
-
-  assert.equal(parseMlPrediction('{"Prediction": 142.36}'), 142.4);
-  assert.equal(parseMlPrediction({ ml_results: { predictions: { scrape_duration_ms: 88.12 } } }), 88.1);
-  assert.equal(parseMlPrediction({ Prediction: -5 }), null);
-
-  const batch = buildMlBatchQuery(
-    [
-      { name: "HUB-US", hub: true, cpu_num: 1, mem_num: 10, rx_bps: 0 },
-      { name: "NODE-JP", hub: false, cpu_num: 12.5, mem_num: 40, rx_bps: 2_500_000 },
-      { name: "NODE-SG", hub: false, cpu_num: 5.0, mem_num: 30, rx_bps: 500_000 },
-    ],
-    [
-      { idx: 0, hour: 12, dow: 3 },
-      { idx: 1, hour: 13, dow: 3 },
-    ],
-    "MODO_LATENCY_FORECAST",
-  );
-  assert.ok(batch);
-  assert.match(batch.sql, /UNION ALL/);
-  assert.equal(batch.params[0], "MODO_LATENCY_FORECAST");
-  // 1 handle + (2 non-hub nodes * 2 slots * 7 params each) = 29 params
-  assert.equal(batch.params.length, 29);
+test("forecast trend classifies normal, rising, and anomalous links", () => {
+  assert.equal(forecastTrend(170, 170, 175, false), "ok");
+  assert.equal(forecastTrend(170, 150, 210, false), "warn");
+  assert.equal(forecastTrend(170, 150, 170, true), "bad");
+  assert.equal(forecastTrend(5, 4, 10, false), "ok"); // below 15ms baseline floor
 });
 
 test("dynamic region resolution and color assignment", () => {

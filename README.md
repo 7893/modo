@@ -34,8 +34,8 @@ Browser (Desktop & Mobile)
 
 Zero external CDN dependencies, desktop viewport-locked layout, and dedicated mobile interface with a fixed bottom tab bar, bento node cards, and touch-scrubbable SVG charts:
 
-1. **`OVERVIEW`** — Full-viewport Atlantic-centered world topology map with region auto-zoom (`CN / SG / JP / US`), bidirectional cross-region arcs, and click-to-inspect node HUD.
-2. **`LIVE`** — Per-VM horizontal lane curves (`24H / 7D`, `RTT / NET / CPU / MEM` with `+6h` forecasts) paired with a grouped horizontal node matrix (auto-converts to 2-column cards on mobile).
+1. **`OVERVIEW`** — Full-viewport Atlantic-centered world topology map with region auto-zoom (`CN / SG / JP / US`), directional latency-scaled flow arrows toward the HUB, and click-to-inspect node HUD.
+2. **`LIVE`** — Per-VM horizontal lane curves (`24H / 7D`, `RTT / NET / CPU / MEM` with `+6h` forecasts) paired with a grouped horizontal node matrix on desktop and a dedicated `LIVE` lane tab on mobile.
 3. **`NODES`** — Single-host deep diagnostics: OS/kernel/arch/cores/boot inventory, CPU (`total / iowait / steal`) + normalized load (`1/5/15`), memory + Swap + `+6h` forecast, disk capacity & read/write I/O, and per-node RX/TX + TCP/errors.
 4. **`NETWORK`** — Regional group comparison (`CN / SG / JP / US`), per-node latency stability & jitter whisker chart (`Min — Avg — P95 — Max`), aggregate RX vs TX bandwidth split, and fleet TCP socket / NIC error trends.
 5. **`HISTORY`** — Permanent hourly/daily rollups (`30D / 90D / ALL`) with a 90-day daily availability (SLA) heatmap and long-term resource/latency trend lines.
@@ -82,7 +82,7 @@ modo/
 │   │       └── mobile/               # Dedicated native-first mobile UI (?view=mobile)
 │   ├── tests/
 │   └── wrangler.jsonc
-├── deploy/                           # Reference systemd services & timers
+├── deploy/                           # Reference systemd units, Fluent Bit & Vector examples
 ├── docs/deployment/                  # Oracle MySQL HeatWave deployment notes
 └── scripts/                          # 400-line per-file source policy guard
 ```

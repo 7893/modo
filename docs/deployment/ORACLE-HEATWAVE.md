@@ -5,11 +5,9 @@ MODO stores server metrics in Oracle MySQL HeatWave (`modo`) and serves the dash
 ## Least-Privilege Accounts
 
 1. **Intranet writer** (configured in the aggregator host `.env`, never exposed to the public Internet): writes to `modo.vm_telemetry`, `modo.node_inventory`, permanent rollup tables, and forecast/anomaly tables.
-2. **Edge reader** (stored only inside Cloudflare Hyperdrive): requires strictly read-only privileges:
+2. **Edge reader** (stored only inside Cloudflare Hyperdrive): requires strictly read-only privileges on `modo.*` (all HeatWave AutoML training and batch prediction run on the private intranet aggregator host, so the Edge Worker never calls `sys.ML_PREDICT_ROW` directly):
    ```sql
    GRANT SELECT ON modo.* TO 'modo_worker'@'%';
-   GRANT SELECT ON ML_SCHEMA_admin.MODEL_CATALOG TO 'modo_worker'@'%';
-   GRANT EXECUTE ON FUNCTION sys.ML_PREDICT_ROW TO 'modo_worker'@'%';
    ```
 
 ## Schema Overview
@@ -25,7 +23,7 @@ When altering a table loaded into HeatWave `RAPID`, unload it first (`SECONDARY_
 
 ## Scheduled Maintenance & Precomputation
 
-- **Hourly** (`deploy/modo-precompute.timer` → `bridge/src/maintenance.py --precompute`): refreshes `modo_metric_forecasts` and `modo_ml_anomalies` using HeatWave AutoML when `rapid_ml_status = ON`, or automatic diurnal statistical baseline + drift calibration otherwise.
+- **Hourly** (`deploy/modo-precompute.timer` → `bridge/src/maintenance.py --rollup --precompute`): rolls up recently completed UTC hours/days into `vm_telemetry_hourly` and `vm_telemetry_daily`, and refreshes `modo_metric_forecasts` and `modo_ml_anomalies` using HeatWave AutoML when `rapid_ml_status = ON`, or automatic diurnal statistical baseline + drift calibration otherwise.
 - **Daily** (`deploy/modo-maint.timer` → `bridge/src/maintenance.py --all`):
   1. Rolls up completed UTC hours and days into `vm_telemetry_hourly` and `vm_telemetry_daily`.
   2. Prunes `vm_telemetry` rows older than `RETENTION_DAYS` (default `60`) in bounded 50,000-row chunks.

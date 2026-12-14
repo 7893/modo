@@ -21,8 +21,6 @@ import { renderDashboardHtml } from "./ui/template.ts";
 export interface Env {
   MODO_DB: Hyperdrive;
   TOPOLOGY_HUB_NODE?: string;
-  MYSQL_ML_SCHEMA?: string;
-  ENABLE_HEATWAVE_ML?: string;
 }
 
 const STATUS_CACHE_TTL_S = 15;
@@ -64,11 +62,7 @@ async function handleStatus(env: Env): Promise<unknown> {
   const conn = await openDb(env.MODO_DB);
   try {
     const { nodes, minAgeS } = await fetchLatestNodes(conn, env.TOPOLOGY_HUB_NODE);
-    const forecast = await fetchLatencyForecast(conn, nodes, {
-      database: env.MODO_DB.database,
-      mlSchema: env.MYSQL_ML_SCHEMA,
-      enableMl: (env.ENABLE_HEATWAVE_ML || "").trim().toLowerCase() === "true",
-    });
+    const forecast = await fetchLatencyForecast(conn, nodes);
     const online = nodes.filter((n) => n.status === "online").length;
     const logsOk = nodes.filter((n) => n.log_status === "ok").length;
     const anomalies = nodes.filter((n) => forecast.nodes[n.name]?.anomaly || forecast.anomalies[n.name]?.flagged).length;

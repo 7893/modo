@@ -28,62 +28,13 @@ interface PrecomputedRow extends RowDataPacket {
 interface AnomalyRow extends RowDataPacket {
   node_name: string; is_anomaly: number; anomaly_score: number; engine: string; summary: string;
 }
-export interface ForecastOptions { database?: string; mlSchema?: string; enableMl?: boolean; }
-interface TimeSlot { idx: number; hour: number; dow: number; }
 
 const HORIZON_HOURS = [1, 2, 3, 4, 5, 6];
-const SQL_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const BASELINE_CACHE_TTL_MS = 300_000;
 const PRECOMPUTE_CACHE_TTL_MS = 60_000;
 
 let cachedTrainRows: { rows: BaselineRow[]; expiresAt: number } | null = null;
 let cachedPrecomputed: { rows: PrecomputedRow[]; anomalies: AnomalyRow[]; expiresAt: number } | null = null;
-
-export function resolveMlTarget(opts?: ForecastOptions): { mlSchema: string; trainTable: string } | null {
-  const mlSchema = (opts?.mlSchema || "ML_SCHEMA_admin").trim() || "ML_SCHEMA_admin";
-  const database = (opts?.database || "modo").trim() || "modo";
-  if (!SQL_IDENT_RE.test(mlSchema) || !SQL_IDENT_RE.test(database)) {
-    return null;
-  }
-  return { mlSchema, trainTable: `${database}.latency_forecast_train` };
-}
-
-export function parseMlPrediction(raw: unknown): number | null {
-  if (raw === null || raw === undefined) return null;
-  const parsed = typeof raw === "string" ? JSON.parse(raw) : (raw as Record<string, unknown>);
-  const mlResults = parsed?.ml_results as Record<string, unknown> | undefined;
-  const predictions = mlResults?.predictions as Record<string, unknown> | undefined;
-  const v = parsed?.Prediction ?? predictions?.scrape_duration_ms;
-  const num = Number(v);
-  return Number.isFinite(num) && num > 0 ? Math.round(num * 10) / 10 : null;
-}
-
-export function buildMlBatchQuery(
-  nodes: readonly Pick<TelemetryNode, "name" | "hub" | "cpu_num" | "mem_num" | "rx_bps">[],
-  slots: readonly TimeSlot[],
-  handle: string,
-): { sql: string; params: (string | number)[] } | null {
-  const activeNodes = nodes.filter((n) => !n.hub);
-  if (activeNodes.length === 0 || slots.length === 0) return null;
-  const unions: string[] = [];
-  const params: (string | number)[] = [handle];
-  for (const n of activeNodes) {
-    const nodeName = n.name.toLowerCase();
-    const cpu = n.cpu_num ?? 0;
-    const mem = n.mem_num ?? 0;
-    const netMb = Math.round((n.rx_bps / 1_000_000) * 100) / 100;
-    for (const slot of slots) {
-      unions.push(
-        unions.length === 0
-          ? "SELECT ? AS node_name, ? AS slot_idx, ? AS hour_of_day, ? AS day_of_week, ? AS cpu_usage_percent, ? AS mem_usage_percent, ? AS net_in_mb"
-          : "SELECT ?, ?, ?, ?, ?, ?, ?",
-      );
-      params.push(nodeName, slot.idx, slot.hour, slot.dow, cpu, mem, netMb);
-    }
-  }
-  const sql = `SELECT req.node_name, req.slot_idx, sys.ML_PREDICT_ROW(JSON_OBJECT('id',0,'node_name',req.node_name,'hour_of_day',req.hour_of_day,'day_of_week',req.day_of_week,'cpu_usage_percent',req.cpu_usage_percent,'mem_usage_percent',req.mem_usage_percent,'net_in_mb',req.net_in_mb), ?, NULL) AS pred FROM (${unions.join(" UNION ALL ")}) AS req`;
-  return { sql, params };
-}
 
 export function blendForecast(modelMs: number | null, emaMs: number | null): number | null {
   const mOk = modelMs !== null && Number.isFinite(modelMs) && modelMs > 0;
@@ -216,7 +167,6 @@ async function loadPrecomputed(conn: Connection, nowMs: number): Promise<{ rows:
 export async function fetchLatencyForecast(
   conn: Connection,
   nodes: readonly TelemetryNode[],
-  _opts?: ForecastOptions,
 ): Promise<ForecastPayload> {
   const nowMs = Date.now();
   const [emaRows] = await conn.query<EmaRow[]>({

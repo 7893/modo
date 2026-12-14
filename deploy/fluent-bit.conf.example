@@ -1,0 +1,60 @@
+# MODO Fluent Bit Agent Example (install collector/vm-metrics-linux.sh -> /usr/local/bin/vm-metrics.sh)
+# Replace <NODE_NAME>, <AGGREGATOR_HOST>, and <VECTOR_BEARER_TOKEN> before deploying.
+
+[SERVICE]
+    Flush                     5
+    Daemon                    Off
+    Log_Level                 warn
+    Parsers_File              parsers.conf
+    storage.path              /var/lib/fluent-bit/buffer
+    storage.sync              normal
+    storage.checksum          off
+    storage.backlog.mem_limit 5M
+
+# Optional: system logs used by Vector to compute per-VM 30s log activity counts
+[INPUT]
+    Name              systemd
+    Tag               src.journal
+    DB                /var/lib/fluent-bit/systemd.db
+    Read_From_Tail    On
+    Strip_Underscores Off
+    storage.type      filesystem
+
+# 30s zero-dependency POSIX metrics + TCP RTT collector
+[INPUT]
+    Name              exec
+    Tag               src.metrics
+    Command           /usr/local/bin/vm-metrics.sh
+    Parser            json
+    Interval_Sec      30
+    Mem_Buf_Limit     1MB
+    storage.type      memory
+
+[FILTER]
+    Name   modify
+    Match  src.*
+    Set    vm <NODE_NAME>
+
+[FILTER]
+    Name   modify
+    Match  src.journal
+    Set    source journal
+
+[FILTER]
+    Name   modify
+    Match  src.metrics
+    Set    source metrics
+
+[OUTPUT]
+    Name              http
+    Match             src.*
+    Host              <AGGREGATOR_HOST>
+    Port              8688
+    URI               /
+    Format            json
+    Json_Date_Key     ts
+    Json_Date_Format  iso8601
+    Compress          gzip
+    Header            Authorization Bearer <VECTOR_BEARER_TOKEN>
+    tls               On
+    Retry_Limit       False

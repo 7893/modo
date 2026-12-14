@@ -1,0 +1,90 @@
+# MODO Vector Aggregator Example (splits hardware metrics from text logs and batches into localhost bridge)
+# Store secrets under /etc/vector/secrets/ (mode 0600) and replace placeholder paths before deploying.
+
+data_dir: "/var/lib/vector"
+
+secret:
+  local_secrets:
+    type: directory
+    path: /etc/vector/secrets
+
+sources:
+  agent_http:
+    type: http_server
+    address: "127.0.0.1:8688"
+    decoding:
+      codec: json
+    auth:
+      strategy: bearer
+      token: "SECRET[local_secrets.vector_bearer_token]"
+
+transforms:
+  normalize:
+    type: remap
+    inputs: ["agent_http"]
+    source: |
+      raw_vm = to_string(.vm) ?? "unknown"
+      raw_src = to_string(.source) ?? "misc"
+      .vm = downcase(replace(raw_vm, r'[^a-zA-Z0-9_-]', ""))
+      .source = downcase(replace(raw_src, r'[^a-zA-Z0-9_-]', ""))
+      if .vm == "" { .vm = "unknown" }
+      if .source == "" { .source = "misc" }
+      ts = parse_timestamp(.ts, "%+") ?? now()
+      .ts = format_timestamp!(ts, "%Y-%m-%dT%H:%M:%S%.3fZ", timezone: "UTC")
+      del(.path)
+      del(.source_type)
+      del(.timestamp)
+
+  # Separate 30s metrics from raw logs so archival storage contains logs only
+  split_stream:
+    type: route
+    inputs: ["normalize"]
+    route:
+      metrics: '.source == "metrics"'
+
+  # Count per-VM log events in 30s windows for bridge log-pipeline health tracking
+  log_activity_count:
+    type: log_to_metric
+    inputs: ["split_stream._unmatched"]
+    metrics:
+      - type: counter
+        field: "vm"
+        name: "vm_log_count"
+        tags:
+          vm: "{{ vm }}"
+
+  log_activity_window:
+    type: aggregate
+    inputs: ["log_activity_count"]
+    interval_ms: 30000
+
+  log_activity_to_log:
+    type: metric_to_log
+    inputs: ["log_activity_window"]
+
+  log_activity_fmt:
+    type: remap
+    inputs: ["log_activity_to_log"]
+    source: |
+      . = {
+        "vm": to_string(.tags.vm) ?? "unknown",
+        "source": "log_activity",
+        "log_count": to_float(.counter.value) ?? 0.0,
+        "window_s": 30,
+      }
+
+sinks:
+  modo_ingest:
+    type: http
+    inputs: ["split_stream.metrics", "log_activity_fmt"]
+    uri: "http://127.0.0.1:8120/_ingest"
+    method: post
+    compression: gzip
+    auth:
+      strategy: bearer
+      token: "SECRET[local_secrets.modo_ingest_token]"
+    encoding:
+      codec: json
+    batch:
+      max_events: 200
+      timeout_secs: 30

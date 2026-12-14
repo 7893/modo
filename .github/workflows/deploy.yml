@@ -55,8 +55,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           HYPERDRIVE_ID: ${{ secrets.HYPERDRIVE_ID }}
           TOPOLOGY_HUB_NODE: ${{ secrets.TOPOLOGY_HUB_NODE }}
-          MYSQL_ML_SCHEMA: ${{ vars.MYSQL_ML_SCHEMA }}
-          ENABLE_HEATWAVE_ML: ${{ vars.ENABLE_HEATWAVE_ML }}
         run: |
           set -euo pipefail
           if [ -z "${HYPERDRIVE_ID:-}" ]; then
@@ -76,11 +74,5 @@ jobs:
           deploy_args=(deploy --minify --config "$tmp_cfg")
           if [ -n "${TOPOLOGY_HUB_NODE:-}" ]; then
             deploy_args+=(--var "TOPOLOGY_HUB_NODE:${TOPOLOGY_HUB_NODE}")
-          fi
-          if [ -n "${MYSQL_ML_SCHEMA:-}" ]; then
-            deploy_args+=(--var "MYSQL_ML_SCHEMA:${MYSQL_ML_SCHEMA}")
-          fi
-          if [ -n "${ENABLE_HEATWAVE_ML:-}" ]; then
-            deploy_args+=(--var "ENABLE_HEATWAVE_ML:${ENABLE_HEATWAVE_ML}")
           fi
           pnpm exec wrangler "${deploy_args[@]}"
