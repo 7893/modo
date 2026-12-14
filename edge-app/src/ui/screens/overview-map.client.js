@@ -96,30 +96,22 @@
     const zoomed = region !== "all" && Boolean(VIEW_BOUNDS[region]);
 
     const lonStep = zoomed ? 10 : 30;
-    const lonStart = Math.ceil(view.lonMin / lonStep) * lonStep;
-    for (let lon = lonStart; lon <= view.lonMax; lon += lonStep) {
+    for (let lon = Math.ceil(view.lonMin / lonStep) * lonStep; lon <= view.lonMax; lon += lonStep) {
       if (lon < -180 || lon > 180) continue;
       const [x] = proj(lon, 0);
       if (x < 20 || x > W - 20) continue;
-      bgLayer.appendChild(svgEl("line", {
-        x1: x, y1: 0, x2: x, y2: H,
-        class: lon === 0 ? "map-grid-eq" : "map-grid-line"
-      }));
+      bgLayer.appendChild(svgEl("line", { x1: x, y1: 0, x2: x, y2: H, class: lon === 0 ? "map-grid-eq" : "map-grid-line" }));
       const t = svgEl("text", { x, y: H - 6, "text-anchor": "middle", class: "map-deg" });
       t.textContent = lon === 0 ? "0°" : (lon === 180 || lon === -180 ? "180°" : (lon > 0 ? lon + "°E" : Math.abs(lon) + "°W"));
       bgLayer.appendChild(t);
     }
 
     const latStep = zoomed ? 10 : 20;
-    const latStart = Math.ceil(view.latMin / latStep) * latStep;
-    for (let lat = latStart; lat <= view.latMax; lat += latStep) {
+    for (let lat = Math.ceil(view.latMin / latStep) * latStep; lat <= view.latMax; lat += latStep) {
       if (lat < -60 || lat > 80) continue;
       const [, y] = proj(0, lat);
       if (y < 38 || y > H - 22) continue;
-      bgLayer.appendChild(svgEl("line", {
-        x1: 0, y1: y, x2: W, y2: y,
-        class: lat === 0 ? "map-grid-eq" : "map-grid-line"
-      }));
+      bgLayer.appendChild(svgEl("line", { x1: 0, y1: y, x2: W, y2: y, class: lat === 0 ? "map-grid-eq" : "map-grid-line" }));
       const t = svgEl("text", { x: 7, y: y - 3, "text-anchor": "start", class: "map-deg" });
       t.textContent = lat === 0 ? "0°" : (lat > 0 ? lat + "°N" : Math.abs(lat) + "°S");
       bgLayer.appendChild(t);
@@ -292,9 +284,13 @@
     const fanRank = new Map(longHaul.map((n, idx) => [n.name, idx]));
     const shortRank = new Map(peerNodes.filter((n) => !fanRank.has(n.name)).sort(byY).map((n, idx) => [n.name, idx]));
 
+    const compact = W < 560;
+    const speedBase = Math.max(64, Math.min(125, W * 0.115));
+    const dartD = compact ? "M-3.8,-2.1 L3.6,0 L-3.8,2.1 L-2.0,0 Z" : "M-4.8,-2.6 L4.4,0 L-4.8,2.6 L-2.5,0 Z";
+    const dartActD = compact ? "M-4.6,-2.5 L4.4,0 L-4.6,2.5 L-2.4,0 Z" : "M-5.8,-3.1 L5.4,0 L-5.8,3.1 L-3.0,0 Z";
+
     for (const n of nodes) {
-      if (n.hub) continue;
-      if (zoomed && n.group !== region) continue;
+      if (n.hub || (zoomed && n.group !== region)) continue;
       const p = layout.get(n.name);
       if (!p) continue;
       const idx = fanRank.has(n.name) ? fanRank.get(n.name) : -1;
@@ -305,23 +301,29 @@
       const isAct = focus === n.name;
       const isDim = Boolean(focus && focus !== n.name && focus !== hub.name);
 
-      const cls = ["arc-base"];
-      if (isOff) cls.push("offline");
-      else if (isAnom) cls.push("anomaly");
-      if (isAct) cls.push("active");
-      else if (isDim) cls.push("dimmed");
-      arcLayer.appendChild(svgEl("path", { d, class: cls.join(" "), stroke: n.color }));
+      const cls = "arc-base" + (isOff ? " offline" : (isAnom ? " anomaly" : "")) + (isAct ? " active" : (isDim ? " dimmed" : ""));
+      const baseEl = svgEl("path", { d, class: cls, stroke: n.color });
+      arcLayer.appendChild(baseEl);
 
       if (!isOff) {
-        const pCls = ["arc-pulse"];
-        if (isDim && !isAct) pCls.push("dimmed");
-        const trend = (n.forecast && n.forecast.trend) || (isAnom ? "bad" : "ok");
-        const pStroke = isAnom || trend === "bad" ? "#df6547" : (trend === "warn" ? "#eebf70" : n.color);
-        const pulse = svgEl("path", { d, class: pCls.join(" "), stroke: pStroke });
+        const len = typeof baseEl.getTotalLength === "function" ? baseEl.getTotalLength() : Math.hypot(hubPos.nx - p.nx, hubPos.ny - p.ny) * 1.08;
         const period = (n.forecast && n.forecast.period_s) ? n.forecast.period_s : 2.8;
-        pulse.style.animationDuration = period + "s";
-        pulse.style.animationDelay = ((n.name.charCodeAt(n.name.length - 1) % 7) * -0.55) + "s";
-        arcLayer.appendChild(pulse);
+        const dur = Math.max(1.15, Math.min(24, len / (speedBase / period)));
+        const count = len >= 460 ? 3 : (len >= 190 ? 2 : 1);
+        const trend = (n.forecast && n.forecast.trend) || (isAnom ? "bad" : "ok");
+        const fill = isAnom || trend === "bad" ? "#df6547" : (trend === "warn" ? "#eebf70" : n.color);
+        const aGrp = svgEl("g", { class: "arc-arrow" + (isAct ? " active" : (isDim ? " dimmed" : "")) });
+        const jitter = ((n.name.charCodeAt(n.name.length - 1) % 7) / 7) * (dur / count);
+        for (let k = 0; k < count; k++) {
+          const begin = (-((k * dur) / count + jitter)).toFixed(2) + "s";
+          const mover = svgEl("g");
+          const dart = svgEl("path", { d: isAct ? dartActD : dartD, fill, class: "arc-arrow-shape" });
+          dart.appendChild(svgEl("animate", { attributeName: "opacity", values: "0;0.94;0.94;0", keyTimes: "0;0.08;0.9;1", dur: dur.toFixed(2) + "s", repeatCount: "indefinite", begin }));
+          mover.appendChild(dart);
+          mover.appendChild(svgEl("animateMotion", { path: d, dur: dur.toFixed(2) + "s", repeatCount: "indefinite", rotate: "auto", begin }));
+          aGrp.appendChild(mover);
+        }
+        arcLayer.appendChild(aGrp);
       }
     }
 
