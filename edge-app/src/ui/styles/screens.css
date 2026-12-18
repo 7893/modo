@@ -2,9 +2,7 @@
 .screen-nav {
   display: inline-flex;
   align-items: center;
-  justify-self: center;
-  border: 1px solid var(--rule);
-  background: var(--bg-deep);
+  gap: 2px;
   flex-shrink: 0;
 }
 
@@ -13,19 +11,19 @@
 .stab {
   background: transparent;
   border: none;
-  border-right: 1px solid var(--rule);
+  border-radius: 4px;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: clamp(11.5px, 0.82vw, 13px);
-  letter-spacing: 0.08em;
-  padding: 5px 12px;
+  font-size: clamp(12px, 0.85vw, 13.5px);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  padding: 5px 10px;
   cursor: pointer;
   transition: background 0.14s, color 0.14s;
   white-space: nowrap;
 }
-.stab:last-child { border-right: none; }
-.stab:hover { color: var(--ink); background: rgba(242, 237, 226, 0.04); }
-.stab.active { background: var(--inset); color: var(--brass-bright); }
+.stab:hover { color: var(--ink); background: rgba(242, 237, 226, 0.045); }
+.stab.active { color: var(--brass-bright); background: rgba(242, 237, 226, 0.075); }
 
 .screen-view { display: none; min-height: 0; min-width: 0; width: 100%; height: 100%; overflow: hidden; }
 .screen-view.active { display: flex; }

@@ -31,41 +31,43 @@ export function renderDashboardHtml(nonce: string, locale: Locale = "en"): strin
 </head>
 <body>
   <header class="masthead">
-    <div class="brand">
-      <svg class="compass-emblem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
-        <circle cx="12" cy="12" r="9.5" opacity="0.55"/>
-        <circle cx="12" cy="12" r="4.5" opacity="0.35"/>
-        <line x1="12" y1="1.5" x2="12" y2="5.5"/>
-        <line x1="12" y1="18.5" x2="12" y2="22.5"/>
-        <line x1="1.5" y1="12" x2="5.5" y2="12"/>
-        <line x1="18.5" y1="12" x2="22.5" y2="12"/>
-        <polygon points="12,7 14,12 12,17 10,12" fill="currentColor" stroke="none"/>
-      </svg>
-      <span class="brand-title">MODO</span>
+    <div class="head-left">
+      <div class="brand">
+        <svg class="compass-emblem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5" opacity="0.55"/>
+          <circle cx="12" cy="12" r="4.5" opacity="0.35"/>
+          <line x1="12" y1="1.5" x2="12" y2="5.5"/>
+          <line x1="12" y1="18.5" x2="12" y2="22.5"/>
+          <line x1="1.5" y1="12" x2="5.5" y2="12"/>
+          <line x1="18.5" y1="12" x2="22.5" y2="12"/>
+          <polygon points="12,7 14,12 12,17 10,12" fill="currentColor" stroke="none"/>
+        </svg>
+        <span class="brand-title">MODO</span>
+      </div>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <nav class="screen-nav" role="tablist" aria-label="Dashboard screens">
+        <button class="stab active" data-screen="overview" type="button">
+          <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          <span>${t("nav.overview")}</span>
+        </button>
+        <button class="stab" data-screen="live" type="button">
+          <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><polyline points="3 14 8 14 10.5 6 14 18 16.5 12 21 12"/></svg>
+          <span>${t("nav.live")}</span>
+        </button>
+        <button class="stab" data-screen="nodes" type="button">
+          <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/><circle cx="8" cy="7" r="1" fill="currentColor"/><circle cx="8" cy="17" r="1" fill="currentColor"/></svg>
+          <span>${t("nav.nodes")}</span>
+        </button>
+        <button class="stab" data-screen="network" type="button">
+          <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 18L12 6l7 12M8.5 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/></svg>
+          <span>${t("nav.network")}</span>
+        </button>
+        <button class="stab" data-screen="history" type="button">
+          <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 15v-4M11 15V9M15 15v-3M19 15"/></svg>
+          <span>${t("nav.history")}</span>
+        </button>
+      </nav>
     </div>
-
-    <nav class="screen-nav" role="tablist" aria-label="Dashboard screens">
-      <button class="stab active" data-screen="overview" type="button">
-        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-        <span>${t("nav.overview")}</span>
-      </button>
-      <button class="stab" data-screen="live" type="button">
-        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><polyline points="3 14 8 14 10.5 6 14 18 16.5 12 21 12"/></svg>
-        <span>${t("nav.live")}</span>
-      </button>
-      <button class="stab" data-screen="nodes" type="button">
-        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/><circle cx="8" cy="7" r="1" fill="currentColor"/><circle cx="8" cy="17" r="1" fill="currentColor"/></svg>
-        <span>${t("nav.nodes")}</span>
-      </button>
-      <button class="stab" data-screen="network" type="button">
-        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 18L12 6l7 12M8.5 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/></svg>
-        <span>${t("nav.network")}</span>
-      </button>
-      <button class="stab" data-screen="history" type="button">
-        <svg class="stab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 15v-4M11 15V9M15 15v-3M19 15"/></svg>
-        <span>${t("nav.history")}</span>
-      </button>
-    </nav>
 
     <div class="head-right">
       <div class="status-strip">
@@ -75,8 +77,10 @@ export function renderDashboardHtml(nonce: string, locale: Locale = "en"): strin
         <span class="stat-item stat-hide-sm"><span class="stat-k">${t("head.flow")}</span><span class="stat-v" id="head-io">--</span></span>
         <span class="stat-item stat-hide-xs"><span class="stat-k">${t("head.sync")}</span><span class="stat-v" id="head-sync">--</span></span>
       </div>
+      <span class="head-sep" aria-hidden="true"></span>
       <div class="lang-switch" role="group" aria-label="Language">
-        <button class="lbtn${locale === "zh" ? " active" : ""}" data-lang="zh" type="button">中</button>
+        <button class="lbtn${locale === "zh" ? " active" : ""}" data-lang="zh" type="button">CN</button>
+        <span class="lang-slash" aria-hidden="true">/</span>
         <button class="lbtn${locale === "en" ? " active" : ""}" data-lang="en" type="button">EN</button>
       </div>
     </div>

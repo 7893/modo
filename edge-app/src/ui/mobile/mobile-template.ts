@@ -45,7 +45,8 @@ export function renderMobileHtml(nonce: string, locale: Locale = "en"): string {
         <span id="m-top-sync">--</span>
       </div>
       <div class="m-lang-sw" role="group" aria-label="Language">
-        <button class="lbtn${locale === "zh" ? " active" : ""}" data-lang="zh" type="button">中</button>
+        <button class="lbtn${locale === "zh" ? " active" : ""}" data-lang="zh" type="button">CN</button>
+        <span class="m-lang-slash" aria-hidden="true">/</span>
         <button class="lbtn${locale === "en" ? " active" : ""}" data-lang="en" type="button">EN</button>
       </div>
     </div>
