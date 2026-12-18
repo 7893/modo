@@ -24,6 +24,13 @@ import {
   latencyToPeriod,
 } from "../src/data/forecast.ts";
 import { assignNodeColors, resolveRegion } from "../src/data/nodes.ts";
+import {
+  EN_DICT,
+  ZH_DICT,
+  createTranslator,
+  resolveLocale,
+  serializeClientI18n,
+} from "../src/ui/i18n/index.ts";
 
 test("anti-crawler guards block empty, curl, and bot user agents", () => {
   assert.equal(isBotOrProbe(new Request("https://example.com/")), true);
@@ -185,5 +192,60 @@ test("client JavaScript modules parse with valid syntax", () => {
   ]) {
     const code = fs.readFileSync(path.join(uiDir, file), "utf8");
     assert.doesNotThrow(() => new vm.Script(code, { filename: file }));
+  }
+});
+
+test("i18n locale resolution, dictionary parity, and template key references", () => {
+  const enKeys = Object.keys(EN_DICT).sort();
+  const zhKeys = Object.keys(ZH_DICT).sort();
+  assert.deepEqual(zhKeys, enKeys);
+  for (const k of zhKeys) {
+    assert.ok(ZH_DICT[k as keyof typeof ZH_DICT].trim().length > 0, `empty zh key: ${k}`);
+  }
+
+  assert.deepEqual(
+    resolveLocale(new Request("https://example.com/?lang=zh", { headers: { "accept-language": "en-US" } })),
+    { locale: "zh", explicit: "zh" },
+  );
+  assert.deepEqual(
+    resolveLocale(new Request("https://example.com/", { headers: { cookie: "foo=1; modo_lang=zh", "accept-language": "en-US" } })),
+    { locale: "zh", explicit: null },
+  );
+  assert.deepEqual(
+    resolveLocale(new Request("https://example.com/", { headers: { "accept-language": "zh-CN,zh;q=0.9,en;q=0.8" } })),
+    { locale: "zh", explicit: null },
+  );
+  assert.deepEqual(
+    resolveLocale(new Request("https://example.com/", { headers: { "accept-language": "en-US,en;q=0.9,zh;q=0.5" } })),
+    { locale: "en", explicit: null },
+  );
+  assert.deepEqual(resolveLocale(new Request("https://example.com/")), { locale: "en", explicit: null });
+
+  const tZh = createTranslator("zh");
+  assert.equal(tZh("hero.allOnline", { total: 11 }), "全部 11 台在线");
+  const serialized = serializeClientI18n("zh");
+  assert.ok(!serialized.includes("<"));
+  assert.equal(JSON.parse(serialized).lang, "zh");
+
+  const uiDir = path.resolve(import.meta.dirname, "../src/ui");
+  const keySet = new Set(enKeys);
+  for (const rel of [
+    "template.ts",
+    "mobile/mobile-template.ts",
+    "shared/mini-chart.client.js",
+    "screens/live-lanes.client.js",
+    "screens/live-matrix.client.js",
+    "screens/nodes.client.js",
+    "screens/network.client.js",
+    "screens/history.client.js",
+    "screens/app.client.js",
+    "mobile/mobile-home.client.js",
+    "mobile/mobile-views.client.js",
+    "mobile/mobile-app.client.js",
+  ]) {
+    const src = fs.readFileSync(path.join(uiDir, rel), "utf8");
+    for (const m of src.matchAll(/\bt\("([a-zA-Z0-9_.]+)"\s*[,)]/g)) {
+      assert.ok(keySet.has(m[1]), `missing i18n key "${m[1]}" in ${rel}`);
+    }
   }
 });

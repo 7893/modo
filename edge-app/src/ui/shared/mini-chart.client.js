@@ -1,6 +1,33 @@
-/* MODO Shared Interactive SVG Multi-Line Chart & Formatting Utilities */
+/* MODO Shared Interactive SVG Multi-Line Chart, Formatting & Client i18n Utilities */
 (function () {
   const SVG_NS = "http://www.w3.org/2000/svg";
+  const I18N = window.__MODO_I18N__ || { lang: "en", dict: {} };
+
+  function t(key, vars) {
+    let s = (I18N.dict && I18N.dict[key] !== undefined) ? I18N.dict[key] : key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v));
+    }
+    return s;
+  }
+
+  function city(raw) {
+    if (!raw) return "";
+    const idx = raw.indexOf(" · ");
+    const base = idx >= 0 ? raw.slice(0, idx) : raw;
+    const suffix = idx >= 0 ? raw.slice(idx) : "";
+    return ((I18N.dict && I18N.dict["city." + base]) || base) + suffix;
+  }
+
+  function setLang(next) {
+    if (next !== "zh" && next !== "en") return;
+    document.cookie = "modo_lang=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax";
+    const u = new URL(location.href);
+    u.searchParams.delete("lang");
+    location.assign(u.toString());
+  }
+
+  window.ModoI18n = { lang: I18N.lang || "en", t, city, setLang };
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({
@@ -80,7 +107,7 @@
       }
     }
     if (allPts.length === 0) {
-      svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 12.5 }, svg).textContent = opts.emptyText || "Awaiting samples...";
+      svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 12.5 }, svg).textContent = opts.emptyText || t("chart.awaiting");
       return;
     }
 
@@ -133,7 +160,7 @@
       svgEl("rect", { x: nx.toFixed(1), y: pad.t, width: remW.toFixed(1), height: ch, fill: "rgba(207,163,87,0.055)" }, svg);
       svgEl("line", { x1: nx.toFixed(1), y1: pad.t, x2: nx.toFixed(1), y2: pad.t + ch, stroke: "rgba(238,191,112,0.52)", "stroke-width": 0.9, "stroke-dasharray": "3 3" }, svg);
       const tight = remW < 58;
-      svgEl("text", { x: (tight ? nx - 4 : nx + 4).toFixed(1), y: pad.t + 9, "text-anchor": tight ? "end" : "start", fill: "#eebf70", "font-family": "var(--mono)", "font-size": 9 }, svg).textContent = "NOW → +6H";
+      svgEl("text", { x: (tight ? nx - 4 : nx + 4).toFixed(1), y: pad.t + 9, "text-anchor": tight ? "end" : "start", fill: "#eebf70", "font-family": "var(--mono)", "font-size": 9 }, svg).textContent = t("live.nowTo6h");
     }
 
     const rendered = [];

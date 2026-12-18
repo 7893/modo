@@ -134,6 +134,10 @@
     btn.addEventListener("click", () => switchTab(btn.dataset.mtab));
   });
 
+  document.querySelectorAll(".lbtn").forEach((btn) => {
+    btn.addEventListener("click", () => window.ModoI18n.setLang(btn.dataset.lang));
+  });
+
   document.querySelectorAll(".m-reg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activeRegion = btn.dataset.filter;

@@ -1,11 +1,6 @@
 /* MODO Mobile Tabs 2–4: NODES Diagnostics, NETWORK Jitter & SLA 30-Day Blocks */
 (function () {
-  const REGIONS = [
-    { key: "CN", label: "CHINA" },
-    { key: "SG", label: "SINGAPORE" },
-    { key: "JP", label: "JAPAN" },
-    { key: "US", label: "UNITED STATES" }
-  ];
+  const REGION_KEYS = ["CN", "SG", "JP", "US"];
 
   function percentile(sorted, p) {
     if (!sorted.length) return null;
@@ -29,13 +24,14 @@
   function renderLive(state, onSelectLane, onInspectNode) {
     if (!state.latestStatus) return;
     const esc = window.ModoMiniChart.esc;
-    const titles = { rtt: "LATENCY LANES", cpu: "CPU LANES", mem: "MEMORY LANES", net: "NETWORK LANES" };
+    const i18n = window.ModoI18n;
+    const titles = { rtt: i18n.t("live.lanesRtt"), cpu: i18n.t("live.lanesCpu"), mem: i18n.t("live.lanesMem"), net: i18n.t("live.lanesNet") };
     const titleEl = document.getElementById("m-live-title");
     const subEl = document.getElementById("m-live-sub");
-    if (titleEl) titleEl.textContent = titles[state.activeMetric] || "LIVE LANES";
+    if (titleEl) titleEl.textContent = titles[state.activeMetric] || i18n.t("live.lanesRtt");
     if (subEl) {
-      const eng = state.latestStatus.forecast_engine === "heatwave-ml" ? "HEATWAVE +6H" : "BASELINE +6H";
-      subEl.textContent = state.activeRange.toUpperCase() + (state.activeMetric === "cpu" ? "" : " · " + eng);
+      const eng = i18n.t(state.latestStatus.forecast_engine === "heatwave-ml" ? "live.fcHeatwave" : "live.fcBaseline");
+      subEl.textContent = i18n.t("range." + state.activeRange) + (state.activeMetric === "cpu" ? "" : " · " + eng);
     }
     window.ModoChart.drawChart(state, onSelectLane);
     const pickEl = document.getElementById("m-live-pick");
@@ -44,9 +40,9 @@
     if (picked && pickEl) {
       const rttTxt = picked.hub ? "HUB" : (picked.rtt_ms !== null ? Math.round(picked.rtt_ms) + "ms" : "--");
       pickEl.innerHTML =
-        '<div><div style="font-size:13.5px;font-weight:600;color:var(--brass-bright)">' + esc(picked.name) + ' <span style="font-size:11px;color:var(--muted);font-weight:400">' + esc(picked.city) + "</span></div>" +
+        '<div><div style="font-size:13.5px;font-weight:600;color:var(--brass-bright)">' + esc(picked.name) + ' <span style="font-size:11px;color:var(--muted);font-weight:400">' + esc(i18n.city(picked.city)) + "</span></div>" +
         '<div style="font-size:11px;color:var(--sub);margin-top:2px">RTT ' + esc(rttTxt) + " · CPU " + (picked.cpu_num !== null ? picked.cpu_num.toFixed(0) + "%" : "--") + " · MEM " + (picked.mem_num !== null ? picked.mem_num.toFixed(0) + "%" : "--") + "</div></div>" +
-        '<button class="m-pick-btn" id="m-live-go" type="button">Inspect →</button>';
+        '<button class="m-pick-btn" id="m-live-go" type="button">' + esc(i18n.t("map.inspectShort")) + "</button>";
       pickEl.classList.add("show");
       document.getElementById("m-live-go").addEventListener("click", () => onInspectNode(picked.name));
     } else if (pickEl) {
@@ -58,6 +54,7 @@
     if (!state.latestStatus) return;
     const mc = window.ModoMiniChart;
     const esc = mc.esc;
+    const i18n = window.ModoI18n;
     const nodes = state.latestStatus.nodes || [];
     if (!nodes.length) return;
 
@@ -85,10 +82,10 @@
     const rttTxt = n.hub ? "HUB" : (n.rtt_ms !== null ? Math.round(n.rtt_ms) + " ms" : "--");
 
     document.getElementById("m-node-tiles").innerHTML =
-      '<div class="m-tile"><div class="m-tile-k">CPU USAGE</div><div class="m-tile-v c-cel">' + (n.cpu_num !== null ? n.cpu_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">IOW ' + (n.cpu_iowait !== null ? n.cpu_iowait.toFixed(1) + "%" : "--") + " · STL " + (n.cpu_steal !== null ? n.cpu_steal.toFixed(1) + "%" : "--") + "</div></div>" +
-      '<div class="m-tile"><div class="m-tile-k">MEMORY</div><div class="m-tile-v" style="color:var(--forest)">' + (n.mem_num !== null ? n.mem_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">' + esc(memUsed) + " · Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(0) + "%" : "N/A") + "</div></div>" +
-      '<div class="m-tile"><div class="m-tile-k">ROOT DISK</div><div class="m-tile-v">' + (n.disk_num !== null ? n.disk_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">' + (n.disk_used_gb !== null && n.disk_total_gb !== null ? n.disk_used_gb.toFixed(1) + " / " + n.disk_total_gb.toFixed(1) + " GB" : "--") + "</div></div>" +
-      '<div class="m-tile"><div class="m-tile-k">LINK &amp; TCP</div><div class="m-tile-v c-bra">' + esc(rttTxt) + '</div><div class="m-tile-s">TCP ' + (n.tcp_conns !== null ? n.tcp_conns : "--") + " · ERR " + (n.net_err_sec !== null ? n.net_err_sec.toFixed(1) + "/s" : "--") + "</div></div>";
+      '<div class="m-tile"><div class="m-tile-k">' + esc(i18n.t("nodes.tileCpu")) + '</div><div class="m-tile-v c-cel">' + (n.cpu_num !== null ? n.cpu_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">IOW ' + (n.cpu_iowait !== null ? n.cpu_iowait.toFixed(1) + "%" : "--") + " · STL " + (n.cpu_steal !== null ? n.cpu_steal.toFixed(1) + "%" : "--") + "</div></div>" +
+      '<div class="m-tile"><div class="m-tile-k">' + esc(i18n.t("nodes.tileMem")) + '</div><div class="m-tile-v" style="color:var(--forest)">' + (n.mem_num !== null ? n.mem_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">' + esc(memUsed) + " · Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(0) + "%" : "N/A") + "</div></div>" +
+      '<div class="m-tile"><div class="m-tile-k">' + esc(i18n.t("nodes.tileDisk")) + '</div><div class="m-tile-v">' + (n.disk_num !== null ? n.disk_num.toFixed(1) + "%" : "--") + '</div><div class="m-tile-s">' + (n.disk_used_gb !== null && n.disk_total_gb !== null ? n.disk_used_gb.toFixed(1) + " / " + n.disk_total_gb.toFixed(1) + " GB" : "--") + "</div></div>" +
+      '<div class="m-tile"><div class="m-tile-k">' + esc(i18n.t("nodes.tileLink")) + '</div><div class="m-tile-v c-bra">' + esc(rttTxt) + '</div><div class="m-tile-s">TCP ' + (n.tcp_conns !== null ? n.tcp_conns : "--") + " · ERR " + (n.net_err_sec !== null ? n.net_err_sec.toFixed(1) + "/s" : "--") + "</div></div>";
 
     const samples = state.historySamples || [];
     const nowTs = samples.length ? samples[samples.length - 1].ts : null;
@@ -113,7 +110,9 @@
           for (const h of rf.horizon) rttFc.push({ ts: h.ts, v: h.ms });
         }
         const rttH6 = rf && Array.isArray(rf.horizon) && rf.horizon.length > 0 ? rf.horizon[rf.horizon.length - 1].ms : (rf ? rf.predicted_ms : null);
-        document.getElementById("m-rtt-sub").textContent = rttH6 !== null && rttH6 !== undefined ? "NOW " + (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--") + " · +6h est " + Math.round(rttH6) + "ms" : rttTxt;
+        document.getElementById("m-rtt-sub").textContent = rttH6 !== null && rttH6 !== undefined
+          ? i18n.t("nodes.nowEst", { now: n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--", est: Math.round(rttH6) + "ms" })
+          : rttTxt;
         mc.drawMultiLine(document.getElementById("m-rtt-svg"), [
           { label: "RTT", color: "#5db8a8", fill: true, points: pts((b) => b.rtt) },
           { label: "EST", color: "#eebf70", width: 1.35, dash: "4 3", points: rttFc }
@@ -135,7 +134,7 @@
       for (const h of mf.horizon) fcPts.push({ ts: h.ts, v: h.v });
     }
     const memH6 = mf && Array.isArray(mf.horizon) && mf.horizon.length > 0 ? mf.horizon[mf.horizon.length - 1].v : (mf ? mf.predicted : null);
-    document.getElementById("m-mem-sub").textContent = memH6 !== null && memH6 !== undefined ? "+6h est " + memH6.toFixed(1) + "%" : "Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(1) + "%" : "N/A");
+    document.getElementById("m-mem-sub").textContent = memH6 !== null && memH6 !== undefined ? i18n.t("nodes.estPrefix") + " " + memH6.toFixed(1) + "%" : "Swap " + (n.swap_pct !== null ? n.swap_pct.toFixed(1) + "%" : "N/A");
     mc.drawMultiLine(document.getElementById("m-mem-svg"), [
       { label: "MEM", color: "#4da884", fill: true, points: pts((b) => b.mem) },
       { label: "SWP", color: "#eebf70", width: 1.2, points: pts((b) => b.swp) },
@@ -150,27 +149,27 @@
 
     const nf = (n.metric_forecasts && n.metric_forecasts.net) || null;
     const netH6 = nf && Array.isArray(nf.horizon) && nf.horizon.length > 0 ? nf.horizon[nf.horizon.length - 1].v : (nf ? nf.predicted : null);
-    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps) + (netH6 !== null && netH6 !== undefined ? " · +6h total " + mc.fmtRate(netH6) : "");
+    document.getElementById("m-net-sub").textContent = "↓ " + mc.fmtRate(n.rx_bps) + " · ↑ " + mc.fmtRate(n.tx_bps) + (netH6 !== null && netH6 !== undefined ? " · " + i18n.t("nodes.totalEst") + " " + mc.fmtRate(netH6) : "");
     mc.drawMultiLine(document.getElementById("m-net-svg"), [
       { label: "RX", color: "#5db8a8", fill: true, points: pts((b) => b.rx) },
       { label: "TX", color: "#eebf70", width: 1.3, points: pts((b) => b.tx) }
     ], { minSpan: 1024, fmtY: (v) => mc.fmtRate(v), fmtX, fmtTipX });
 
-    document.getElementById("m-inv-sub").textContent = n.city;
+    document.getElementById("m-inv-sub").textContent = i18n.city(n.city);
     const logVal = n.log_status === "ok"
-      ? (n.log_events > 0 ? "OK · " + n.log_events + " ev / 30s" : "OK")
-      : (n.log_status === "quiet" ? "Quiet" : "Offline");
+      ? (n.log_events > 0 ? i18n.t("log.ok") + " · " + n.log_events + " ev / 30s" : i18n.t("log.ok"))
+      : (n.log_status === "quiet" ? i18n.t("log.quiet") : i18n.t("log.offline"));
     const kv = [
-      ["OS", inv.os_name || "--"],
-      ["Kernel", inv.kernel || "--"],
-      ["Architecture", (inv.arch || "--") + (inv.cpu_cores ? " · " + inv.cpu_cores + " cores" : "")],
-      ["Total Memory", mc.fmtBytes(n.mem_total_bytes)],
-      ["Total Disk", n.disk_total_gb ? n.disk_total_gb.toFixed(1) + " GB" : "--"],
-      ["Uptime", n.uptime],
-      ["Last Boot", mc.fmtBoot(inv.boot_at)],
-      ["Log Pipeline", logVal],
-      ["Systemd Units", n.failed_units === null ? "N/A" : (n.failed_units === 0 ? "All Healthy" : n.failed_units + " Failed")],
-      ["Anomaly", n.ml_anomaly && n.ml_anomaly.flagged ? (n.ml_anomaly.summary || "Flagged") : "Normal"]
+      [i18n.t("nodes.invOs"), inv.os_name || "--"],
+      [i18n.t("nodes.invKernel"), inv.kernel || "--"],
+      [i18n.t("nodes.invArch"), (inv.arch || "--") + (inv.cpu_cores ? " · " + i18n.t("nodes.invCores", { count: inv.cpu_cores }) : "")],
+      [i18n.t("nodes.invMem"), mc.fmtBytes(n.mem_total_bytes)],
+      [i18n.t("nodes.invDisk"), n.disk_total_gb ? n.disk_total_gb.toFixed(1) + " GB" : "--"],
+      [i18n.t("nodes.invUptime"), n.uptime],
+      [i18n.t("nodes.invBoot"), mc.fmtBoot(inv.boot_at)],
+      [i18n.t("nodes.invLogs"), logVal],
+      [i18n.t("nodes.invUnits"), n.failed_units === null ? "N/A" : (n.failed_units === 0 ? i18n.t("nodes.unitsHealthy") : i18n.t("nodes.unitsFailedMob", { count: n.failed_units }))],
+      [i18n.t("nodes.invAnom"), n.ml_anomaly && n.ml_anomaly.flagged ? (n.ml_anomaly.summary || i18n.t("nodes.anomFlagged")) : i18n.t("nodes.anomNormal")]
     ];
     document.getElementById("m-inv-kv").innerHTML = kv.map(([k, v]) =>
       '<div class="m-kv"><span class="m-kv-k">' + esc(k) + '</span><span class="m-kv-v">' + esc(v) + "</span></div>"
@@ -181,22 +180,23 @@
     if (!state.latestStatus) return;
     const mc = window.ModoMiniChart;
     const esc = mc.esc;
+    const i18n = window.ModoI18n;
     const nodes = state.latestStatus.nodes || [];
     const samples = state.historySamples || [];
 
     const statsBy = {};
     for (const n of nodes) if (!n.hub) statsBy[n.name] = rttStats(samples, n.name);
 
-    document.getElementById("m-reg-cards").innerHTML = REGIONS.map((reg) => {
-      const sub = nodes.filter((n) => n.group === reg.key);
+    document.getElementById("m-reg-cards").innerHTML = REGION_KEYS.map((regKey) => {
+      const sub = nodes.filter((n) => n.group === regKey);
       const sts = sub.map((n) => statsBy[n.name]).filter(Boolean);
       const avg = sts.length ? Math.round(sts.reduce((a, x) => a + x.avg, 0) / sts.length) : null;
       const jit = sts.length ? Math.round(sts.reduce((a, x) => a + x.jitter, 0) / sts.length) : null;
       const tcp = sub.reduce((a, n) => a + (n.tcp_conns || 0), 0);
       return (
-        '<div class="m-tile"><div class="m-tile-k">' + reg.key + " · " + sub.length + ' NODES</div>' +
+        '<div class="m-tile"><div class="m-tile-k">' + regKey + " · " + esc(i18n.t("net.nodesCnt", { count: sub.length })) + "</div>" +
         '<div class="m-tile-v c-cel">' + (avg !== null ? avg + " ms" : "HUB") + "</div>" +
-        '<div class="m-tile-s">' + (jit !== null ? "Jitter ±" + jit + "ms · " : "") + "TCP " + tcp + "</div></div>"
+        '<div class="m-tile-s">' + (jit !== null ? esc(i18n.t("net.jitterLbl")) + " ±" + jit + "ms · " : "") + "TCP " + tcp + "</div></div>"
       );
     }).join("");
 
@@ -259,7 +259,7 @@
     if (state.tcpMode === "err") {
       mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "ERR", color: "#df6547", fill: true, points: errPts }], { minSpan: 0.2, fmtY: (v) => v.toFixed(2), fmtHover: (v) => v.toFixed(2) + "/s", fmtX, fmtTipX });
     } else {
-      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }], { minSpan: 6, fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " conn", fmtX, fmtTipX });
+      mc.drawMultiLine(document.getElementById("m-tcp-svg"), [{ label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }], { minSpan: 6, fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " " + i18n.t("net.conn"), fmtX, fmtTipX });
     }
   }
 
@@ -267,11 +267,12 @@
     if (!data) return;
     const mc = window.ModoMiniChart;
     const esc = mc.esc;
+    const i18n = window.ModoI18n;
     const nodes = (state.latestStatus && state.latestStatus.nodes) || [];
     const sel = document.getElementById("m-sla-sel");
     if (sel && sel.options.length !== nodes.length + 1) {
-      sel.innerHTML = '<option value="ALL">ALL NODES (' + nodes.length + ")</option>" +
-        nodes.map((n) => '<option value="' + esc(n.name) + '">' + esc(n.name + " · " + n.city) + "</option>").join("");
+      sel.innerHTML = '<option value="ALL">' + esc(i18n.t("hist.allNodesCount", { count: nodes.length })) + "</option>" +
+        nodes.map((n) => '<option value="' + esc(n.name) + '">' + esc(n.name + " · " + i18n.city(n.city)) + "</option>").join("");
     }
     if (sel) sel.value = state.slaNode;
 
@@ -284,8 +285,8 @@
 
     document.getElementById("m-sla-hero").innerHTML =
       '<div class="hero-kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
-        '<div class="hero-kpi"><div class="hero-kpi-k">Fleet 30D SLA</div><div class="hero-kpi-v c-cel">' + avg30 + "</div></div>" +
-        '<div class="hero-kpi"><div class="hero-kpi-k">Fleet 90D SLA</div><div class="hero-kpi-v c-cel">' + avg90 + "</div></div>" +
+        '<div class="hero-kpi"><div class="hero-kpi-k">' + esc(i18n.t("hist.fleet30")) + '</div><div class="hero-kpi-v c-cel">' + avg30 + "</div></div>" +
+        '<div class="hero-kpi"><div class="hero-kpi-k">' + esc(i18n.t("hist.fleet90")) + '</div><div class="hero-kpi-v c-cel">' + avg90 + "</div></div>" +
       "</div>";
 
     const colorMap = {};
@@ -310,11 +311,11 @@
       });
     }
     const isHubOnly = target.length === 1 && nodes.some((n) => n.name === target[0] && n.hub);
-    document.getElementById("m-long-sub").textContent = (state.slaNode === "ALL" ? target.length + " Nodes" : state.slaNode) + " · " + state.slaMetric.toUpperCase() + " · " + state.slaRange.toUpperCase();
+    document.getElementById("m-long-sub").textContent = (state.slaNode === "ALL" ? i18n.t("live.nodesLabel", { count: target.length }) : state.slaNode) + " · " + state.slaMetric.toUpperCase() + " · " + i18n.t("range." + state.slaRange);
     mc.drawMultiLine(document.getElementById("m-long-svg"), lines, {
       clampMax: isPct ? 100 : null,
       minSpan: isPct ? 2 : 10,
-      emptyText: isHubOnly && state.slaMetric === "rtt" ? "HUB node · no external RTT" : null,
+      emptyText: isHubOnly && state.slaMetric === "rtt" ? i18n.t("hist.hubNoRtt") : null,
       fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
       fmtX: (ts) => {
@@ -357,7 +358,7 @@
       const nm = cell.dataset.n, d = cell.dataset.d;
       const c = slaMap[nm] && slaMap[nm].days[d];
       tip.textContent = !c
-        ? d + " · " + nm + " · No data"
+        ? d + " · " + nm + " · " + i18n.t("hist.noData")
         : d + " · " + nm + " · UP " + (c.r * 100).toFixed(2) + "%" +
           (c.rtt !== null ? " · RTT " + Math.round(c.rtt) + "ms" : "") +
           (c.cpu !== null ? " · CPU " + c.cpu.toFixed(1) + "%" : "") +

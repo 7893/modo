@@ -10,6 +10,7 @@
   function renderNodesScreen(state, onPickNode) {
     const mc = window.ModoMiniChart;
     const esc = mc.esc;
+    const i18n = window.ModoI18n;
     const rail = document.getElementById("node-rail");
     const banner = document.getElementById("host-banner");
     if (!rail || !banner || !state.latestStatus) return;
@@ -43,7 +44,7 @@
           '<div class="rail-item' + (isAct ? " active" : "") + '" data-node="' + esc(n.name) + '">' +
             '<span class="s-swatch" style="background:' + esc(dot) + '"></span>' +
             '<div class="rail-main"><div class="rail-name">' + esc(n.name) + " " + badge + '</div>' +
-            '<div class="rail-sub">' + esc(inv.os_name || n.city) + "</div></div>" +
+            '<div class="rail-sub">' + esc(inv.os_name || i18n.city(n.city)) + "</div></div>" +
             '<div class="rail-right"><div>' + (n.cpu_num !== null ? n.cpu_num.toFixed(0) + "%" : "--") + '</div><div style="color:var(--muted)">' + esc(n.uptime) + "</div></div>" +
           "</div>";
       }
@@ -58,15 +59,15 @@
     const cores = inv.cpu_cores || null;
     const normLoad = (node.load1 !== null && cores) ? (node.load1 / cores).toFixed(2) + "x" : "--";
     const unitHtml = node.failed_units === null
-      ? "<span>UNITS <b>N/A</b></span>"
+      ? "<span>" + esc(i18n.t("nodes.unitsNa")) + "</span>"
       : (node.failed_units > 0
-          ? '<span class="warn">FAILED UNITS ' + node.failed_units + "</span>"
-          : '<span class="ok">UNITS OK</span>');
+          ? '<span class="warn">' + esc(i18n.t("nodes.unitsFailed", { count: node.failed_units })) + "</span>"
+          : '<span class="ok">' + esc(i18n.t("nodes.unitsOk")) + "</span>");
     const anomHtml = (node.ml_anomaly && node.ml_anomaly.flagged)
-      ? '<span class="warn">ANOMALY: ' + esc(node.ml_anomaly.summary || "DRIFT") + "</span>" : "";
+      ? '<span class="warn">' + esc(i18n.t("live.anomaly")) + ": " + esc(node.ml_anomaly.summary || "DRIFT") + "</span>" : "";
 
     banner.innerHTML =
-      '<div class="host-id"><span class="host-title">' + esc(node.name) + " · " + esc(node.city) + "</span>" +
+      '<div class="host-id"><span class="host-title">' + esc(node.name) + " · " + esc(i18n.city(node.city)) + "</span>" +
       '<span class="host-os">' + esc(inv.os_name || "Linux/BSD") + (inv.kernel ? " · " + esc(inv.kernel) : "") + "</span></div>" +
       '<div class="host-specs">' +
         "<span>ARCH <b>" + esc(inv.arch || "--") + "</b></span>" +

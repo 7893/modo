@@ -52,8 +52,9 @@
     }
     const avg30 = s30.length ? (s30.reduce((a, b) => a + b, 0) / s30.length).toFixed(2) + "%" : "--";
     const avg90 = s90.length ? (s90.reduce((a, b) => a + b, 0) / s90.length).toFixed(2) + "%" : "--";
+    const i18n = window.ModoI18n;
     if (sumEl) {
-      sumEl.innerHTML = "FLEET 30D SLA <b>" + avg30 + "</b> · 90D SLA <b>" + avg90 + "</b> · BUCKETS <b>" + (data.series || []).length + "</b>";
+      sumEl.innerHTML = i18n.t("hist.summary", { s30: avg30, s90: avg90, buckets: (data.series || []).length });
     }
 
     let html = "";
@@ -92,7 +93,7 @@
       const d = cell.dataset.d;
       const info = slaMap[nm] && slaMap[nm].days[d];
       if (!info) {
-        tip.textContent = d + " · " + nm + " · No data";
+        tip.textContent = d + " · " + nm + " · " + i18n.t("hist.noData");
       } else {
         tip.textContent =
           d + " · " + nm + " · UP " + (info.r * 100).toFixed(2) + "%" +
@@ -147,18 +148,19 @@
       }
     }
 
+    const i18n = window.ModoI18n;
     if (meta) {
-      const label = histState.node === "ALL" ? targetNames.length + " Nodes" : histState.node;
+      const label = histState.node === "ALL" ? i18n.t("live.nodesLabel", { count: targetNames.length }) : histState.node;
       meta.innerHTML =
-        esc(label) + " · <b>" + histState.metric.toUpperCase() + "</b> · " + histState.range.toUpperCase() +
-        (targetNames.length === 1 && histState.metric === "rtt" ? ' · <span class="c-bra">dashed = ' + esc(peakLabel) + "</span>" : "");
+        esc(label) + " · <b>" + histState.metric.toUpperCase() + "</b> · " + esc(i18n.t("range." + histState.range)) +
+        (targetNames.length === 1 && histState.metric === "rtt" ? ' · <span class="c-bra">' + esc(i18n.t("hist.dashed", { label: peakLabel })) + "</span>" : "");
     }
 
     const isHubOnly = targetNames.length === 1 && statusNodes.some((n) => n.name === targetNames[0] && n.hub);
     window.ModoMiniChart.drawMultiLine(svg, lines, {
       clampMax: isPct ? 100 : null,
       minSpan: isPct ? 2 : 10,
-      emptyText: isHubOnly && histState.metric === "rtt" ? "HUB node · no external RTT" : null,
+      emptyText: isHubOnly && histState.metric === "rtt" ? i18n.t("hist.hubNoRtt") : null,
       fmtY: (v, sp) => isPct ? (sp < 10 ? v.toFixed(1) : Math.round(v)) + "%" : (sp < 5 ? v.toFixed(1) : Math.round(v)) + "ms",
       fmtHover: (v) => isPct ? v.toFixed(1) + "%" : Math.round(v) + "ms",
       fmtX: (ts) => fmtDateShort(ts, histState.range === "30d"),
@@ -180,7 +182,7 @@
     const cur = histState.node;
     const expected = nodes.length + 1;
     if (sel.options.length !== expected) {
-      sel.innerHTML = '<option value="ALL">ALL NODES</option>' +
+      sel.innerHTML = '<option value="ALL">' + esc(window.ModoI18n.t("hist.allNodes")) + "</option>" +
         nodes.map((n) => '<option value="' + esc(n.name) + '">' + esc(n.name + " · " + n.group) + "</option>").join("");
     }
     sel.value = cur;
@@ -195,7 +197,7 @@
     } catch (err) {
       console.error(err);
       const sumEl = document.getElementById("hist-summary");
-      if (sumEl) sumEl.textContent = "Failed to load long-term history";
+      if (sumEl) sumEl.textContent = window.ModoI18n.t("hist.failed");
     }
   }
 

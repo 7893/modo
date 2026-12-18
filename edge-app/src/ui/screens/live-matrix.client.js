@@ -1,36 +1,32 @@
 /* MODO Screen 2 (LIVE) Horizontal Node Matrix & Trend Chart Header */
 (function () {
-  const GROUPS = [
-    { key: "CN", label: "CHINA" },
-    { key: "SG", label: "SINGAPORE" },
-    { key: "JP", label: "JAPAN" },
-    { key: "US", label: "UNITED STATES" },
-    { key: "OTHER", label: "GLOBAL" }
-  ];
+  const GROUP_KEYS = ["CN", "SG", "JP", "US", "OTHER"];
 
   function renderMatrix(state, onSelectNode) {
     if (!state.latestStatus) return;
     const esc = window.ModoMiniChart.esc;
+    const i18n = window.ModoI18n;
     const container = document.getElementById("side-list");
     const nodes = state.latestStatus.nodes || [];
-    const activeGroups = GROUPS
-      .map((grp) => ({ grp, subset: nodes.filter((n) => n.group === grp.key) }))
+    const activeGroups = GROUP_KEYS
+      .map((key) => ({ key, label: i18n.t("reg." + key), subset: nodes.filter((n) => n.group === key) }))
       .filter((entry) => entry.subset.length > 0);
     const lvl = (p) => p >= 90 ? " err" : p >= 75 ? " warn" : "";
     const shortPct = (v) => v === null ? "--" : (v < 10 ? v.toFixed(1) : Math.round(v)) + "%";
 
     const labelsHtml =
       '<div class="m-labels">' +
-        '<div class="m-lbl-cell reg-spacer">REG</div><div class="m-lbl-cell node-spacer">NODE</div>' +
+        '<div class="m-lbl-cell reg-spacer">' + esc(i18n.t("live.colReg")) + '</div><div class="m-lbl-cell node-spacer">' + esc(i18n.t("live.colNode")) + "</div>" +
         '<div class="m-lbl-cell">CPU</div><div class="m-lbl-cell">MEM</div><div class="m-lbl-cell">DSK</div>' +
-        '<div class="m-lbl-cell">NET ↓</div><div class="m-lbl-cell">NET ↑</div><div class="m-lbl-cell">RTT</div><div class="m-lbl-cell">LOG</div>' +
+        '<div class="m-lbl-cell">NET ↓</div><div class="m-lbl-cell">NET ↑</div><div class="m-lbl-cell">RTT</div><div class="m-lbl-cell">' + esc(i18n.t("live.colLog")) + "</div>" +
       "</div>";
 
     let groupsHtml = "";
-    for (const { grp, subset } of activeGroups) {
+    for (const grp of activeGroups) {
+      const subset = grp.subset;
       const on = subset.filter((n) => n.status === "online").length;
       const isDim = state.activeRegion !== "all" && grp.key !== state.activeRegion;
-      const grpTitle = subset.length > 1 ? grp.key + " · " + grp.label : grp.key;
+      const grpTitle = subset.length > 1 ? grp.key + " · " + esc(grp.label) : grp.key;
       let colsHtml = "";
       for (const n of subset) {
         const isOff = n.status !== "online";
@@ -44,7 +40,9 @@
           if (n.hub) { rttTxt = "HUB"; rttCls = "hub"; }
           else if (n.rtt_ms !== null) { rttTxt = Math.round(n.rtt_ms) + "ms"; rttCls = isAnom ? "anom" : (n.rtt_ms >= 210 ? "high" : ""); }
         }
-        const logTxt = n.log_status === "ok" ? (n.log_events > 0 ? n.log_events + "ev" : "ok") : (n.log_status === "offline" ? "off" : n.log_status);
+        const logTxt = n.log_status === "ok"
+          ? (n.log_events > 0 ? n.log_events + "ev" : i18n.t("log.ok"))
+          : (n.log_status === "quiet" ? i18n.t("log.quiet") : i18n.t("log.offline"));
         const dotCol = (isOff || isAnom) ? "#df6547" : n.color;
         colsHtml +=
           '<div class="m-col' + (isAct ? " active" : "") + (isOff ? " is-offline" : "") + '" data-node="' + esc(n.name) + '">' +
@@ -74,6 +72,7 @@
   function renderChartHeader(state) {
     if (!state.latestStatus) return;
     const esc = window.ModoMiniChart.esc;
+    const i18n = window.ModoI18n;
     const nodes = state.latestStatus.nodes || [];
     const backBtn = document.getElementById("back-fleet");
     const titleEl = document.getElementById("chart-title");
@@ -82,13 +81,13 @@
     const focus = state.selectedNode;
 
     backBtn.classList.toggle("show", focus !== null);
-    fcPill.textContent = state.latestStatus.forecast_engine === "heatwave-ml" ? "HEATWAVE ML +6H" : "BASELINE +6H";
+    fcPill.textContent = i18n.t(state.latestStatus.forecast_engine === "heatwave-ml" ? "live.fcHeatwave" : "live.fcBaseline");
     fcPill.classList.toggle("show", state.activeMetric !== "cpu");
 
     if (focus) {
       const n = nodes.find((x) => x.name === focus);
       if (n) {
-        titleEl.textContent = n.name + " · " + n.city;
+        titleEl.textContent = n.name + " · " + i18n.city(n.city);
         const fc = n.forecast;
         const mf = n.metric_forecasts || {};
         let rttPart = n.hub ? "<b>HUB</b>" : (n.rtt_ms !== null ? "<b>" + Math.round(n.rtt_ms) + "ms</b>" : "<b>--</b>");
@@ -102,7 +101,7 @@
           extraEst = ' · <span class="pred">MEM est. ' + mf.mem.predicted.toFixed(1) + "%</span>";
         }
         const anomPart = (n.ml_anomaly && n.ml_anomaly.flagged)
-          ? ' · <span class="warn">ANOMALY (' + esc(n.ml_anomaly.summary || n.ml_anomaly.score.toFixed(2)) + ")</span>" : "";
+          ? ' · <span class="warn">' + esc(i18n.t("live.anomaly")) + " (" + esc(n.ml_anomaly.summary || n.ml_anomaly.score.toFixed(2)) + ")</span>" : "";
         statsEl.innerHTML =
           "RTT " + rttPart + " · UP <b>" + esc(n.uptime) + "</b>" +
           " · CPU <b>" + (n.cpu_num !== null ? n.cpu_num.toFixed(1) + "%" : "--") + "</b>" +
@@ -112,12 +111,14 @@
           extraEst + anomPart;
       }
     } else {
-      const label = state.activeRegion === "all" ? nodes.length + " Nodes" : state.activeRegion + " Nodes";
-      const titles = { net: "Bandwidth & +6h Forecast", cpu: "CPU Usage", mem: "Memory & +6h Forecast", rtt: "Latency & +6h Forecast" };
+      const label = state.activeRegion === "all"
+        ? i18n.t("live.nodesLabel", { count: nodes.length })
+        : i18n.t("live.regionNodes", { region: i18n.t("reg." + state.activeRegion) });
+      const titles = { net: i18n.t("live.titleNet"), cpu: i18n.t("live.titleCpu"), mem: i18n.t("live.titleMem"), rtt: i18n.t("live.titleRtt") };
       titleEl.textContent = label + " · " + titles[state.activeMetric];
       const anomCnt = state.latestStatus.summary ? state.latestStatus.summary.anomalies : 0;
-      const anomHint = anomCnt > 0 ? ' · <span class="warn">' + anomCnt + " anomaly</span>" : "";
-      statsEl.innerHTML = "<b>" + state.historySamples.length + "</b> buckets · window <b>" + state.activeRange.toUpperCase() + "</b>" + anomHint;
+      const anomHint = anomCnt > 0 ? ' · <span class="warn">' + esc(i18n.t("live.anomalyCount", { count: anomCnt })) + "</span>" : "";
+      statsEl.innerHTML = i18n.t("live.bucketsWindow", { count: state.historySamples.length, range: esc(i18n.t("range." + state.activeRange)) }) + anomHint;
     }
   }
 

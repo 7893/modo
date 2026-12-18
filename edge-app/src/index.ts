@@ -15,6 +15,7 @@ import {
   robotsResponse,
   securityHeaders,
 } from "./http/security.ts";
+import { LANG_COOKIE, resolveLocale } from "./ui/i18n/index.ts";
 import { renderMobileHtml } from "./ui/mobile/mobile-template.ts";
 import { renderDashboardHtml } from "./ui/template.ts";
 
@@ -124,9 +125,13 @@ export default {
       if (path === "/" || path === "/index.html") {
         const nonce = generateCspNonce();
         const mobile = isMobileRequest(request);
-        const html = mobile ? renderMobileHtml(nonce) : renderDashboardHtml(nonce);
+        const { locale, explicit } = resolveLocale(request);
+        const html = mobile ? renderMobileHtml(nonce, locale) : renderDashboardHtml(nonce, locale);
         const headers = securityHeaders("text/html; charset=utf-8", nonce);
-        headers.set("Vary", "User-Agent, Sec-CH-UA-Mobile");
+        headers.set("Vary", "User-Agent, Sec-CH-UA-Mobile, Accept-Language, Cookie");
+        if (explicit) {
+          headers.append("Set-Cookie", `${LANG_COOKIE}=${explicit}; Path=/; Max-Age=31536000; SameSite=Lax`);
+        }
         return new Response(html, { status: 200, headers });
       }
 

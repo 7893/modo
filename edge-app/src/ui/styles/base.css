@@ -19,7 +19,7 @@
   --vermilion: #c24a2c;
   --vermilion-bright: #df6547;
   --serif: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
-  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Inter", system-ui, sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Inter", system-ui, sans-serif;
   --mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --head-h: clamp(42px, 4.8vh, 50px);
   --chart-w: clamp(320px, 27vw, 480px);
@@ -69,17 +69,35 @@ body {
 .brand-divider { width: 1px; height: 15px; background: var(--rule-strong); }
 .brand-sub { font-family: var(--serif); font-size: clamp(12.5px, 0.95vw, 14.5px); letter-spacing: 0.12em; color: var(--muted); white-space: nowrap; }
 
+.head-right { display: flex; align-items: center; justify-self: end; gap: 10px; min-width: 0; }
 .status-strip {
   display: flex;
   align-items: center;
-  justify-self: end;
-  gap: clamp(10px, 1.1vw, 16px);
+  gap: clamp(9px, 1vw, 15px);
   font-family: var(--mono);
-  font-size: clamp(12.5px, 0.92vw, 14px);
+  font-size: clamp(12px, 0.9vw, 13.5px);
   font-variant-numeric: tabular-nums;
   color: var(--sub);
   white-space: nowrap;
 }
+.lang-switch { display: inline-flex; border: 1px solid var(--rule); background: rgba(9, 16, 18, 0.72); flex-shrink: 0; }
+.lbtn {
+  border: none;
+  border-right: 1px solid var(--rule);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 7px;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background 0.15s, color 0.15s;
+}
+.lbtn:last-child { border-right: none; }
+.lbtn:hover { color: var(--ink); background: rgba(242, 237, 226, 0.04); }
+.lbtn.active { color: var(--brass-bright); background: var(--inset); }
+html[lang="zh-CN"] .stat-k, html[lang="zh-CN"] .plate-caption h2, html[lang="zh-CN"] .card-title, html[lang="zh-CN"] .stab { letter-spacing: 0.03em; font-family: var(--sans); }
 
 .stat-item { display: inline-flex; align-items: center; gap: 5px; }
 .stat-k { color: var(--muted); font-size: clamp(10.5px, 0.76vw, 12px); letter-spacing: 0.08em; text-transform: uppercase; }

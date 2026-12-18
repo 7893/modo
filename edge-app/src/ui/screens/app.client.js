@@ -25,26 +25,28 @@
   let fetchSeq = 0;
 
   function fmtAge(sec) {
-    if (sec === null || sec === undefined) return "never";
+    if (sec === null || sec === undefined) return window.ModoI18n.t("head.never");
     if (sec < 60) return sec + "s";
     if (sec < 3600) return Math.floor(sec / 60) + "m";
     return Math.floor(sec / 3600) + "h";
   }
 
   function updateFilterButtons() {
+    const i18n = window.ModoI18n;
     const nodes = (state.latestStatus && state.latestStatus.nodes) || [];
     const counts = { all: nodes.length, CN: 0, SG: 0, JP: 0, US: 0 };
     for (const n of nodes) if (counts[n.group] !== undefined) counts[n.group]++;
     document.querySelectorAll(".ftab").forEach((btn) => {
       const k = btn.dataset.filter;
-      btn.textContent = (k === "all" ? "ALL " : k + " ") + (counts[k] ?? 0);
+      btn.textContent = i18n.t("regShort." + k) + " " + (counts[k] ?? 0);
     });
     const hub = nodes.find((n) => n.hub);
     const coordEl = document.getElementById("plate-coord");
     if (coordEl && nodes.length > 0) {
+      const hubName = hub ? hub.name : "HUB";
       coordEl.textContent = state.activeRegion === "all"
-        ? "135°W — 155°E · " + nodes.length + " NODES → " + (hub ? hub.name : "HUB")
-        : state.activeRegion + " FOCUS · " + (counts[state.activeRegion] ?? 0) + " NODES → " + (hub ? hub.name : "HUB");
+        ? i18n.t("map.coordAll", { count: nodes.length, hub: hubName })
+        : i18n.t("map.coordFocus", { region: i18n.t("reg." + state.activeRegion), count: counts[state.activeRegion] ?? 0, hub: hubName });
     }
   }
 
@@ -76,8 +78,9 @@
     document.getElementById("head-io").innerHTML =
       '<span class="stat-v cel">↓' + window.ModoChart.compactRate(sumRx) +
       '</span> <span class="stat-v bra">↑' + window.ModoChart.compactRate(sumTx) + "</span>";
+    const i18n = window.ModoI18n;
     document.getElementById("head-sync").textContent =
-      state.latestStatus.age_s !== null ? fmtAge(state.latestStatus.age_s) + " ago" : "waiting";
+      state.latestStatus.age_s !== null ? i18n.t("head.ago", { age: fmtAge(state.latestStatus.age_s) }) : i18n.t("head.waiting");
   }
 
   function renderMapHud() {
@@ -90,17 +93,18 @@
       hud.classList.remove("show");
       return;
     }
+    const i18n = window.ModoI18n;
     const inv = n.inventory || {};
     const rttTxt = n.hub ? "HUB" : (n.rtt_ms !== null ? Math.round(n.rtt_ms) + "ms" : "--");
     hud.innerHTML =
-      '<div class="map-hud-top"><span class="map-hud-name">' + esc(n.name) + '</span><span class="map-hud-city">' + esc(n.city) + "</span></div>" +
+      '<div class="map-hud-top"><span class="map-hud-name">' + esc(n.name) + '</span><span class="map-hud-city">' + esc(i18n.city(n.city)) + "</span></div>" +
       '<div class="map-hud-grid">' +
         '<div><span class="map-hud-k">RTT</span><span class="map-hud-v">' + esc(rttTxt) + "</span></div>" +
         '<div><span class="map-hud-k">CPU</span><span class="map-hud-v">' + (n.cpu_num !== null ? n.cpu_num.toFixed(1) + "%" : "--") + "</span></div>" +
         '<div><span class="map-hud-k">MEM</span><span class="map-hud-v">' + (n.mem_num !== null ? n.mem_num.toFixed(1) + "%" : "--") + "</span></div>" +
         '<div><span class="map-hud-k">DISK</span><span class="map-hud-v">' + (n.disk_num !== null ? n.disk_num.toFixed(1) + "%" : "--") + "</span></div>" +
       "</div>" +
-      '<div class="map-hud-actions"><span>' + esc((inv.os_name || "UP " + n.uptime).slice(0, 32)) + '</span><button class="hud-btn" id="hud-inspect" type="button">INSPECT NODE →</button></div>';
+      '<div class="map-hud-actions"><span>' + esc((inv.os_name || "UP " + n.uptime).slice(0, 32)) + '</span><button class="hud-btn" id="hud-inspect" type="button">' + esc(i18n.t("map.inspectBtn")) + "</button></div>";
     hud.classList.add("show");
     const btn = document.getElementById("hud-inspect");
     if (btn) btn.addEventListener("click", () => inspectNode(n.name));
@@ -196,6 +200,10 @@
 
   document.querySelectorAll(".stab").forEach((btn) => {
     btn.addEventListener("click", () => switchScreen(btn.dataset.screen));
+  });
+
+  document.querySelectorAll(".lbtn").forEach((btn) => {
+    btn.addEventListener("click", () => window.ModoI18n.setLang(btn.dataset.lang));
   });
 
   document.querySelectorAll(".ftab").forEach((btn) => {

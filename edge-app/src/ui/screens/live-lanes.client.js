@@ -53,7 +53,7 @@
     const nodes = (state.latestStatus && state.latestStatus.nodes) || [];
     if (samples.length < 2 || nodes.length === 0) {
       const t = svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#768a86", "font-family": "var(--mono)", "font-size": 13 });
-      t.textContent = "LOADING HISTORY...";
+      t.textContent = window.ModoI18n.t("live.loading");
       svg.appendChild(t);
       return;
     }
@@ -126,7 +126,7 @@
         x: nowX + 4, y: padT - 4, fill: "#eebf70",
         "font-family": "var(--mono)", "font-size": 9.5, "letter-spacing": "0.06em"
       });
-      nowLbl.textContent = "NOW → +6H";
+      nowLbl.textContent = window.ModoI18n.t("live.nowTo6h");
       svg.appendChild(nowLbl);
       for (const h of [3, 6]) {
         const t = svgEl("text", {
@@ -319,7 +319,7 @@
         guide.setAttribute("x1", String(x));
         guide.setAttribute("x2", String(x));
         guide.setAttribute("visibility", "visible");
-        hoverBox.textContent = "FORECAST +" + h + "h";
+        hoverBox.textContent = window.ModoI18n.t("live.forecastHover", { h });
         hoverBox.classList.add("show");
         for (const ln of lanes) {
           if (ln.fcPts && ln.fcPts[h]) {

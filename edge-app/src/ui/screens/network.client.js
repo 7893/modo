@@ -1,11 +1,6 @@
 /* MODO Screen 4 (NETWORK) Regional Summary, Latency Jitter Range, RX/TX & TCP/ERR Trends */
 (function () {
-  const REGIONS = [
-    { key: "CN", label: "CHINA" },
-    { key: "SG", label: "SINGAPORE" },
-    { key: "JP", label: "JAPAN" },
-    { key: "US", label: "UNITED STATES" }
-  ];
+  const REGION_KEYS = ["CN", "SG", "JP", "US"];
 
   let tcpMode = "tcp";
 
@@ -35,6 +30,7 @@
 
   function renderNetworkScreen(state, onInspectNode) {
     if (!state.latestStatus) return;
+    const i18n = window.ModoI18n;
     const nodes = state.latestStatus.nodes || [];
     const samples = state.historySamples || [];
     const regEl = document.getElementById("net-reg-strip");
@@ -47,8 +43,8 @@
       if (!n.hub) statsByNode[n.name] = computeRttStats(samples, n.name);
     }
 
-    regEl.innerHTML = REGIONS.map((reg) => {
-      const sub = nodes.filter((n) => n.group === reg.key);
+    regEl.innerHTML = REGION_KEYS.map((regKey) => {
+      const sub = nodes.filter((n) => n.group === regKey);
       const on = sub.filter((n) => n.status === "online").length;
       const rttStats = sub.map((n) => statsByNode[n.name]).filter(Boolean);
       const regAvg = rttStats.length ? Math.round(rttStats.reduce((a, x) => a + x.avg, 0) / rttStats.length) : null;
@@ -60,10 +56,10 @@
       const err = sub.reduce((a, n) => a + (n.net_err_sec || 0), 0);
       return (
         '<div class="reg-card">' +
-          '<div class="reg-card-top"><span class="reg-card-title">' + reg.key + " · " + reg.label + '</span><span class="reg-card-cnt">' + on + "/" + sub.length + " ON</span></div>" +
+          '<div class="reg-card-top"><span class="reg-card-title">' + regKey + " · " + esc(i18n.t("reg." + regKey)) + '</span><span class="reg-card-cnt">' + on + "/" + sub.length + " " + esc(i18n.t("net.on")) + "</span></div>" +
           '<div class="reg-card-main">' +
             '<span class="reg-rtt">' + (regAvg !== null ? regAvg + "ms" : "HUB") + "</span>" +
-            '<span class="reg-jit">' + (regP95 !== null ? "P95 " + regP95 + "ms · ±" + regJit + "ms" : "LOCAL REGION") + "</span>" +
+            '<span class="reg-jit">' + (regP95 !== null ? "P95 " + regP95 + "ms · ±" + regJit + "ms" : esc(i18n.t("net.localRegion"))) + "</span>" +
           "</div>" +
           '<div class="reg-card-foot">' +
             '<span class="c-cel">↓' + esc(fmtRate(rx)) + '</span>' +
@@ -83,9 +79,9 @@
 
     const maxScale = Math.max(250, ...rows.map((r) => (r.st ? r.st.max : 0)));
     const jitMeta = document.getElementById("net-jit-meta");
-    if (jitMeta) jitMeta.textContent = "WINDOW " + state.activeRange.toUpperCase() + " · SORTED BY JITTER (P95−MIN)";
+    if (jitMeta) jitMeta.textContent = i18n.t("net.jitterMeta", { range: i18n.t("range." + state.activeRange) });
 
-    let jitHtml = '<div class="jit-head"><span>NODE</span><span>REG</span><span>MIN ── AVG ── P95 ── MAX</span><span>AVG / P95</span><span>JITTER</span></div>';
+    let jitHtml = '<div class="jit-head"><span>' + esc(i18n.t("net.colNode")) + "</span><span>" + esc(i18n.t("net.colReg")) + "</span><span>MIN ── AVG ── P95 ── MAX</span><span>AVG / P95</span><span>" + esc(i18n.t("net.colJitter")) + "</span></div>";
     for (const { node, st } of rows) {
       if (!st) {
         jitHtml +=
@@ -160,7 +156,7 @@
     const curErr = nodes.reduce((a, n) => a + (n.net_err_sec || 0), 0);
     const topTcp = nodes.slice().sort((a, b) => (b.tcp_conns || 0) - (a.tcp_conns || 0))[0];
     document.getElementById("net-tcp-meta").innerHTML =
-      "TCP <b>" + curTcp + "</b> (peak " + Math.round(peakTcp) + (topTcp ? ", top " + esc(topTcp.name) + " " + (topTcp.tcp_conns || 0) : "") + ")" +
+      "TCP <b>" + curTcp + "</b> (" + esc(i18n.t("net.peak")) + " " + Math.round(peakTcp) + (topTcp ? ", " + esc(i18n.t("net.top")) + " " + esc(topTcp.name) + " " + (topTcp.tcp_conns || 0) : "") + ")" +
       ' · ERR <b class="' + (curErr > 0 || errBuckets > 0 ? "c-ver" : "c-cel") + '">' + curErr.toFixed(2) + "/s</b> (" + errBuckets + " ev)";
 
     if (tcpMode === "err") {
@@ -170,7 +166,7 @@
     } else {
       window.ModoMiniChart.drawMultiLine(document.getElementById("net-tcp-svg"), [
         { label: "TCP", color: "#5db8a8", fill: true, points: tcpPts }
-      ], { minSpan: 6, fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " conn", fmtX, fmtTipX });
+      ], { minSpan: 6, fmtY: (v) => Math.round(v), fmtHover: (v) => Math.round(v) + " " + i18n.t("net.conn"), fmtX, fmtTipX });
     }
   }
 
