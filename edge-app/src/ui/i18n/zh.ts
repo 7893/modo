@@ -26,7 +26,7 @@ export const ZH_DICT: LocaleDict = {
   "reg.OTHER": "全球",
   "regShort.all": "全部",
   "regShort.CN": "中国",
-  "regShort.SG": "狮城",
+  "regShort.SG": "新加坡",
   "regShort.JP": "日本",
   "regShort.US": "美国",
   "regShort.OTHER": "其他",
