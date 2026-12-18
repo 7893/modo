@@ -16,9 +16,9 @@
 
     const labelsHtml =
       '<div class="m-labels">' +
-        '<div class="m-lbl-cell reg-spacer">' + esc(i18n.t("live.colReg")) + '</div><div class="m-lbl-cell node-spacer">' + esc(i18n.t("live.colNode")) + "</div>" +
+        '<div class="m-lbl-cell reg-spacer">REG</div><div class="m-lbl-cell node-spacer">NODE</div>' +
         '<div class="m-lbl-cell">CPU</div><div class="m-lbl-cell">MEM</div><div class="m-lbl-cell">DSK</div>' +
-        '<div class="m-lbl-cell">NET ↓</div><div class="m-lbl-cell">NET ↑</div><div class="m-lbl-cell">RTT</div><div class="m-lbl-cell">' + esc(i18n.t("live.colLog")) + "</div>" +
+        '<div class="m-lbl-cell">NET ↓</div><div class="m-lbl-cell">NET ↑</div><div class="m-lbl-cell">RTT</div><div class="m-lbl-cell">LOG</div>' +
       "</div>";
 
     let groupsHtml = "";
@@ -41,8 +41,8 @@
           else if (n.rtt_ms !== null) { rttTxt = Math.round(n.rtt_ms) + "ms"; rttCls = isAnom ? "anom" : (n.rtt_ms >= 210 ? "high" : ""); }
         }
         const logTxt = n.log_status === "ok"
-          ? (n.log_events > 0 ? n.log_events + "ev" : i18n.t("log.ok"))
-          : (n.log_status === "quiet" ? i18n.t("log.quiet") : i18n.t("log.offline"));
+          ? (n.log_events > 0 ? n.log_events + "ev" : "ok")
+          : (n.log_status === "offline" ? "off" : n.log_status);
         const dotCol = (isOff || isAnom) ? "#df6547" : n.color;
         colsHtml +=
           '<div class="m-col' + (isAct ? " active" : "") + (isOff ? " is-offline" : "") + '" data-node="' + esc(n.name) + '">' +
