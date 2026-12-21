@@ -1,8 +1,7 @@
-"""SQL templates and DDL for HeatWave multi-metric forecast and anomaly precomputation."""
-from __future__ import annotations
+package bridge
 
-DDL_STATEMENTS = (
-    """CREATE TABLE IF NOT EXISTS modo_ml_metric_train (
+var MLDDLStatements = []string{
+	`CREATE TABLE IF NOT EXISTS modo_ml_metric_train (
         id BIGINT AUTO_INCREMENT PRIMARY KEY,
         node_name VARCHAR(32) NOT NULL,
         hour_of_day TINYINT UNSIGNED NOT NULL,
@@ -13,8 +12,8 @@ DDL_STATEMENTS = (
         net_bps DOUBLE NOT NULL DEFAULT 0.0,
         load1 FLOAT NOT NULL DEFAULT 0.0,
         INDEX idx_metric_train_node_time (node_name, day_of_week, hour_of_day)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""",
-    """CREATE TABLE IF NOT EXISTS modo_ml_anom_train (
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+	`CREATE TABLE IF NOT EXISTS modo_ml_anom_train (
         id BIGINT AUTO_INCREMENT PRIMARY KEY,
         node_name VARCHAR(32) NOT NULL,
         hour_of_day TINYINT UNSIGNED NOT NULL,
@@ -25,8 +24,8 @@ DDL_STATEMENTS = (
         load1 FLOAT NOT NULL DEFAULT 0.0,
         rtt_ms INT NOT NULL DEFAULT 0,
         INDEX idx_anom_train_node (node_name)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""",
-    """CREATE TABLE IF NOT EXISTS modo_metric_forecasts (
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+	`CREATE TABLE IF NOT EXISTS modo_metric_forecasts (
         node_name VARCHAR(32) NOT NULL,
         metric VARCHAR(16) NOT NULL,
         horizon_h TINYINT UNSIGNED NOT NULL,
@@ -37,8 +36,8 @@ DDL_STATEMENTS = (
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (node_name, metric, horizon_h),
         INDEX idx_forecast_updated (updated_at)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""",
-    """CREATE TABLE IF NOT EXISTS modo_ml_anomalies (
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+	`CREATE TABLE IF NOT EXISTS modo_ml_anomalies (
         node_name VARCHAR(32) NOT NULL,
         is_anomaly TINYINT(1) NOT NULL DEFAULT 0,
         anomaly_score DOUBLE NOT NULL DEFAULT 0.0,
@@ -46,10 +45,10 @@ DDL_STATEMENTS = (
         summary VARCHAR(128) NOT NULL DEFAULT '',
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (node_name)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""",
-)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+}
 
-AGGREGATE_METRIC_TRAIN_SQL = """
+const AggregateMetricTrainSQL = `
 WITH ranked AS (
     SELECT
         node_name,
@@ -68,7 +67,7 @@ WITH ranked AS (
             PARTITION BY node_name, HOUR(recorded_at), DAYOFWEEK(recorded_at)
         ) AS cnt
     FROM vm_telemetry
-    WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL %s DAY
+    WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL ? DAY
       AND status = 'ONLINE'
       AND logs_ok IS NOT NULL
 )
@@ -84,9 +83,9 @@ SELECT
     ROUND(AVG(load1), 2) AS load1
 FROM ranked
 GROUP BY node_name, hour_of_day, day_of_week
-"""
+`
 
-AGGREGATE_ANOM_TRAIN_SQL = """
+const AggregateAnomTrainSQL = `
 SELECT
     node_name,
     HOUR(MAX(recorded_at)) AS hour_of_day,
@@ -97,15 +96,15 @@ SELECT
     ROUND(AVG(COALESCE(load1, 0)), 2) AS load1,
     ROUND(AVG(CASE WHEN rtt_ms IS NOT NULL AND rtt_ms >= 0 THEN rtt_ms ELSE 0 END)) AS rtt_ms
 FROM vm_telemetry
-WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL %s DAY
+WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL ? DAY
   AND status = 'ONLINE'
   AND logs_ok IS NOT NULL
 GROUP BY node_name, FLOOR(UNIX_TIMESTAMP(recorded_at) / 1800)
 ORDER BY MAX(recorded_at) DESC
 LIMIT 4000
-"""
+`
 
-LATEST_NODE_SNAPSHOT_SQL = """
+const LatestNodeSnapshotSQL = `
 WITH recent AS (
     SELECT
         node_name, cpu_usage_percent, mem_usage_percent, disk_usage_percent,
@@ -120,29 +119,32 @@ WITH recent AS (
     WHERE recorded_at >= UTC_TIMESTAMP() - INTERVAL 2 HOUR
       AND status = 'ONLINE'
 )
-SELECT * FROM recent WHERE rn = 1 ORDER BY node_name ASC
-"""
+SELECT node_name, cpu_usage_percent, mem_usage_percent, disk_usage_percent,
+       net_bps, net_in_bytes_sec, load1, rtt_ms,
+       cpu_steal, swap_pct, net_err_sec, failed_units
+FROM recent WHERE rn = 1 ORDER BY node_name ASC
+`
 
-PRED_IN_RTT_DDL = """CREATE TABLE modo_ml_pred_in (
+const PredInRTTDDL = `CREATE TABLE modo_ml_pred_in (
     id INT AUTO_INCREMENT PRIMARY KEY, node_name VARCHAR(32) NOT NULL,
     horizon_h TINYINT UNSIGNED NOT NULL, hour_of_day TINYINT NOT NULL,
     day_of_week TINYINT NOT NULL, cpu_usage_percent FLOAT NOT NULL,
-    mem_usage_percent FLOAT NOT NULL, net_in_mb DECIMAL(18,2) NOT NULL)"""
+    mem_usage_percent FLOAT NOT NULL, net_in_mb DECIMAL(18,2) NOT NULL)`
 
-PRED_IN_NET_DDL = """CREATE TABLE modo_ml_pred_in (
+const PredInNetDDL = `CREATE TABLE modo_ml_pred_in (
     id INT AUTO_INCREMENT PRIMARY KEY, node_name VARCHAR(32) NOT NULL,
     horizon_h TINYINT UNSIGNED NOT NULL, hour_of_day TINYINT UNSIGNED NOT NULL,
     day_of_week TINYINT UNSIGNED NOT NULL, cpu_usage_percent FLOAT NOT NULL,
-    mem_usage_percent FLOAT NOT NULL, disk_usage_percent FLOAT NOT NULL, load1 FLOAT NOT NULL)"""
+    mem_usage_percent FLOAT NOT NULL, disk_usage_percent FLOAT NOT NULL, load1 FLOAT NOT NULL)`
 
-PRED_IN_MEM_DDL = """CREATE TABLE modo_ml_pred_in (
+const PredInMemDDL = `CREATE TABLE modo_ml_pred_in (
     id INT AUTO_INCREMENT PRIMARY KEY, node_name VARCHAR(32) NOT NULL,
     horizon_h TINYINT UNSIGNED NOT NULL, hour_of_day TINYINT UNSIGNED NOT NULL,
     day_of_week TINYINT UNSIGNED NOT NULL, cpu_usage_percent FLOAT NOT NULL,
-    disk_usage_percent FLOAT NOT NULL, net_bps DOUBLE NOT NULL, load1 FLOAT NOT NULL)"""
+    disk_usage_percent FLOAT NOT NULL, net_bps DOUBLE NOT NULL, load1 FLOAT NOT NULL)`
 
-PRED_IN_ANOM_DDL = """CREATE TABLE modo_ml_pred_in (
+const PredInAnomDDL = `CREATE TABLE modo_ml_pred_in (
     id INT AUTO_INCREMENT PRIMARY KEY, node_name VARCHAR(32) NOT NULL,
     hour_of_day TINYINT UNSIGNED NOT NULL, cpu_usage_percent FLOAT NOT NULL,
     mem_usage_percent FLOAT NOT NULL, disk_usage_percent FLOAT NOT NULL,
-    net_bps DOUBLE NOT NULL, load1 FLOAT NOT NULL, rtt_ms INT NOT NULL)"""
+    net_bps DOUBLE NOT NULL, load1 FLOAT NOT NULL, rtt_ms INT NOT NULL)`

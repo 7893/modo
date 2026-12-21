@@ -5,6 +5,7 @@ MAX_LINES = 400
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_SUFFIXES = {
     ".css",
+    ".go",
     ".html",
     ".js",
     ".json",

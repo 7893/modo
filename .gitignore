@@ -27,6 +27,7 @@ dist/
 .env.*
 !.env.example
 bridge/.ingest_token
+bridge/bin/
 bridge/config/nodes.json
 bridge/config/nodes.json.bak*
 edge-app/.dev.vars

@@ -52,17 +52,23 @@ modo/
 ├── collector/                        # Zero-dependency POSIX sh + awk collectors
 │   ├── vm-metrics-linux.sh
 │   └── vm-metrics-freebsd.sh
-├── bridge/                           # Localhost Vector-to-MySQL bridge & maintenance CLI
+├── bridge/                           # Localhost Vector-to-MySQL Go bridge & maintenance CLI
+│   ├── go.mod
 │   ├── config/nodes.json.example
 │   ├── sql/schema.sql                # Reference DDL for `modo` schema
-│   ├── src/
-│   │   ├── ingest_server.py          # Localhost HTTP batch receiver
-│   │   ├── ingest_rows.py            # Metric normalization & throttled inventory cache
-│   │   ├── maintenance.py            # Permanent rollups, 60d pruning & refresh CLI
-│   │   ├── ml_precompute.py          # Hourly RTT/NET/MEM +6h forecasts & anomaly scoring
-│   │   ├── ml_sql.py                 # Training & snapshot SQL queries
-│   │   └── db.py                     # Pooled & direct MySQL connection helpers
-│   └── tests/
+│   ├── cmd/modo-bridge/main.go       # CLI entry point (`serve` & `maint` subcommands)
+│   └── internal/bridge/
+│       ├── ingest_server.go          # Localhost HTTP batch receiver
+│       ├── ingest_rows.go            # Metric normalization & inventory rows
+│       ├── ingest_helpers.go         # Parsing helpers, log tracker & inventory cache
+│       ├── maintenance.go            # Permanent rollups, 60d pruning & refresh CLI
+│       ├── maint_sql.go              # Rollup & baseline SQL templates
+│       ├── ml_precompute.go          # Hourly RTT/NET/MEM +6h forecasts & anomaly scoring
+│       ├── ml_heatwave.go            # HeatWave AutoML train/load/predict calls
+│       ├── ml_queries.go             # Training & snapshot SQL queries
+│       ├── ml_parse.go               # Forecast slot & ML output parsers
+│       ├── ml_sql.go                 # HeatWave ML DDL & SQL templates
+│       └── db.go                     # Pooled & direct MySQL connection helpers
 ├── edge-app/                         # Read-only Cloudflare Worker + Hyperdrive dashboard
 │   ├── src/
 │   │   ├── index.ts                  # Worker router & Edge Cache controller
@@ -94,10 +100,9 @@ modo/
 ```bash
 cp .env.example .env
 cp bridge/config/nodes.json.example bridge/config/nodes.json
-python3 -m venv bridge/venv
-source bridge/venv/bin/activate
-pip install -r bridge/requirements.txt
-pytest -v bridge/tests/
+cd bridge
+go test -race -v ./...
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o bin/modo-bridge ./cmd/modo-bridge
 ```
 
 ### Edge Worker
@@ -115,4 +120,4 @@ pnpm dev
 
 ## CI & Quality Policy
 
-Every push runs automated checks enforcing a strict **≤ 400 lines per first-party source file** policy (`scripts/check_source_file_lines.py`), POSIX shell syntax checks on both collectors, Python unit tests, TypeScript type-checking, Worker unit tests (including syntax parsing of all client JS modules), and Wrangler dry-run bundling.
+Every push runs automated checks enforcing a strict **≤ 400 lines per first-party source file** policy (`scripts/check_source_file_lines.py`), POSIX shell syntax checks on both collectors, Go bridge vet/race tests and ARM64 build, TypeScript type-checking, Worker unit tests (including syntax parsing of all client JS modules), and Wrangler dry-run bundling.

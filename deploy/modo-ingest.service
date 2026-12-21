@@ -12,7 +12,7 @@ Environment=INGEST_BIND=127.0.0.1
 Environment=INGEST_PORT=8120
 Environment=INGEST_TOKEN_FILE=/opt/modo/bridge/.ingest_token
 Environment=NODES_CONFIG_PATH=/opt/modo/bridge/config/nodes.json
-ExecStart=/opt/modo/bridge/venv/bin/python /opt/modo/bridge/src/ingest_server.py
+ExecStart=/opt/modo/bridge/bin/modo-bridge serve
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
